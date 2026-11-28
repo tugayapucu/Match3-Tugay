@@ -386,6 +386,60 @@ The Main Menu (title, Play, Privacy Policy) fits inside the screen with no clipp
 
 **Cleanup:** all nine temporary Game view presets and the isolated fixture key were removed. The normal Editor progression key's presence and value matched the pre-run readback after both suites. SampleScene was clean with Play Mode stopped and Android/1080×1920 restored. The tracked diff is this record and the single scene integration test.
 
+## 18.2 Step 6.1 result — Regular HUD sprite import (2026-11-29)
+
+**Status.** Artwork and import validation are complete. Claude independently
+reviewed the changes and the human approved Step 6.1. Baseline was clean at
+`86cdf5c`.
+
+**Artwork and import.** `GenerateHudSprites.py` now accepts `--tier compact|regular`
+with Compact as the default. Compact regeneration matched all five tracked PNGs
+and their documented hashes. Two Regular generations matched each other, and
+their nine PNGs matched the copies imported in Android-target Unity. The shared
+gem shadow is a baked soft ellipse. The fill includes the baked inset highlight,
+with the separate glow deferred to the Unity visual review. The imported sizes
+match the sources, including the 200×880 shell and 536×1216 shadow. Default and
+Android size caps are 1024 for the shell, 2048 for the shadow, and 64–512 for the
+other sprites. The full settings, borders, placement and provenance hashes are in
+[the art README](../Art/README.md#phase-18--regular-hud-sprites).
+
+**Evidence.** Focused imports **14/14 passed** (5 Compact and 9 Regular),
+including the rerun after the review cleanup.
+Full EditMode **749/749 passed** (740 + 9). Full PlayMode **415 passed, 3 explicit
+hardware timing skips, 0 failed**, matching the baseline. Console entries were
+the existing negative-test and runner messages, with a transient Unity MCP
+connection notice during refresh. SampleScene is clean and idle at
+Android/1080×1920. Import readback, test jobs, PlayMode XML and offline sRGB
+composition previews at 1008 u and 792 u are under
+`Builds/Validation/Phase18Step2/step6_1/` (ignored). There are no runtime, prefab,
+scene, Compact-art, font or original gem changes.
+
+**Review gates carried forward.**
+
+- **6.2 — Pure logic.** Add the Regular width rule to the existing
+  `HudTierLayout.Select`, retaining its height check. Annotate any updated
+  narrow-width expectations. Cover the width/height boundaries, and add the
+  six goal colors and remaining-goal formatting. Stop for review.
+- **6.3 — Prefab and integration.** Cap eligible Tall results at Regular in
+  `SafeAreaLayout`. Update Regular first so its extra text can fail before
+  either view writes, and test that invalid formatting leaves both views
+  unchanged. Require both Regular-only text bindings in a prefab test and
+  check that Compact leaves both absent. Use one centered horizontal group
+  for the level readout and its 24–170 u rules, with no nested groups. Anchor
+  the goal count and total left and the remaining text right, leaving the
+  flexible spacer between them. Stretch the bar with the mission text
+  column and split the stat wells into equal anchored halves with a 16 u
+  gap. Stop for review.
+- **6.4 — Visuals and regression.** Check Linear-space blending, stretched
+  seams, tiny fills and the 792 u floor in Unity. Verify both asymmetric
+  SafeAreas, board sizing and picking, layout switches with live state, and
+  the modal states. Inspect halo visibility in Linear color space and shadow
+  overlap with the first gem row at the minimum Regular height, where the
+  shadow samples about 10% opacity 44 u below the shell. Review whether the
+  fill needs any baked glow. The
+  board-panel alignment check belongs to the later board-panel step.
+  Finish the Regular and Tall work before release.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
