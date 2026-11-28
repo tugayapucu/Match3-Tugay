@@ -15,6 +15,11 @@ namespace Match3.Presentation.Tests
             string name, int width, int height, int left, int bottom, int right, int top)
         {
             string path = "Assets/Art/Hud/Compact/" + name + ".png";
+            AssertHudSpriteImport(path, new Vector2(width, height), new Vector4(left, bottom, right, top), 512);
+        }
+
+        internal static void AssertHudSpriteImport(string path, Vector2 sourceSize, Vector4 border, int maxSize)
+        {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             Assert.That(importer, Is.Not.Null, path);
@@ -22,12 +27,14 @@ namespace Match3.Presentation.Tests
 
             // Check the imported result as well as the requested settings: the NPOT
             // source dimensions and pixel borders must survive Android import unchanged.
-            Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(width, height)));
-            Assert.That(sprite.texture.width, Is.EqualTo(width));
-            Assert.That(sprite.texture.height, Is.EqualTo(height));
-            Assert.That(sprite.border, Is.EqualTo(new Vector4(left, bottom, right, top)));
+            importer.GetSourceTextureWidthAndHeight(out int sourceWidth, out int sourceHeight);
+            Assert.That(new Vector2(sourceWidth, sourceHeight), Is.EqualTo(sourceSize));
+            Assert.That(sprite.rect.size, Is.EqualTo(sourceSize));
+            Assert.That(sprite.texture.width, Is.EqualTo(sourceWidth));
+            Assert.That(sprite.texture.height, Is.EqualTo(sourceHeight));
+            Assert.That(sprite.border, Is.EqualTo(border));
             Assert.That(sprite.pixelsPerUnit, Is.EqualTo(200f));
-            Assert.That(sprite.pivot, Is.EqualTo(new Vector2(width / 2f, height / 2f)));
+            Assert.That(sprite.pivot, Is.EqualTo(sourceSize / 2f));
             Assert.That(sprite.texture.isReadable, Is.False);
             Assert.That(sprite.GetPhysicsShapeCount(), Is.Zero,
                 "UI decoration needs no fallback physics shape.");
@@ -45,7 +52,7 @@ namespace Match3.Presentation.Tests
             Assert.That(importer.wrapMode, Is.EqualTo(TextureWrapMode.Clamp));
             Assert.That(importer.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed));
             Assert.That(importer.crunchedCompression, Is.False);
-            Assert.That(importer.maxTextureSize, Is.EqualTo(512));
+            Assert.That(importer.maxTextureSize, Is.EqualTo(maxSize));
             Assert.That(importer.isReadable, Is.False);
 
             var settings = new TextureImporterSettings();
@@ -58,7 +65,7 @@ namespace Match3.Presentation.Tests
             var android = importer.GetPlatformTextureSettings("Android");
             Assert.That(android.overridden, Is.True);
             Assert.That(android.format, Is.EqualTo(TextureImporterFormat.RGBA32));
-            Assert.That(android.maxTextureSize, Is.EqualTo(512));
+            Assert.That(android.maxTextureSize, Is.EqualTo(maxSize));
             Assert.That(android.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed));
             Assert.That(android.crunchedCompression, Is.False);
         }
