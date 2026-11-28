@@ -440,6 +440,40 @@ scene, Compact-art, font or original gem changes.
   board-panel alignment check belongs to the later board-panel step.
   Finish the Regular and Tall work before release.
 
+## 18.2 Step 6.2 result — HUD tier eligibility and goal formatting (2026-11-29)
+
+**Status.** Implementation and validation complete. Claude independently reviewed
+the changes and the human approved Step 6.2. The Step 6.1 baseline is `b43ab11`.
+
+**Tier selection.** The existing `HudTierLayout.Select` now requires the
+available HUD width (SafeArea width minus both 36 u margins) to hold Regular's
+792 u content before considering either larger tier. Each candidate also
+requires its full control row to fit and its remaining board height to be at
+least the positive board-region width. With the 48 u board margin, Regular
+first fits at 864×1504 u. The Step 2 expectations below 864 u intentionally
+change to Compact, including otherwise tall SafeAreas. The board-cell sweep
+matched the original geometry. The pure selector still reports eligible Tall
+geometry. Gameplay remains on Compact in this step, and Step 6.3 will cap
+the active layout at Regular.
+
+**Goal formatting.** `GoalColorName` maps the six collectible tile types to
+uppercase display names. `GoalRemaining` shows the outstanding count or
+`Goal complete!` at and above the target. It shares progress and target
+validation with the existing fill calculation.
+
+**Validation.** Focused EditMode **94/94 passed**, including the review rerun.
+Full EditMode **783/783
+passed** (749 + 34). The first PlayMode run stopped after 85 tests with an
+Input System state-format exception and a Test Framework exception. Its
+generated harness scene was moved to ignored evidence after reopening the
+reference scene. The full rerun passed **415 tests, 3 explicit hardware
+timing skips, 0 failures**. The Editor retained the Input System console
+entries alongside the expected test and runner logs. Run In Background was
+restored through Unity and verified against Git. The interruption is tracked in
+[WatchList.md](../KnownIssues/WatchList.md). SampleScene is clean and idle
+at Android/1080×1920. Test jobs, PlayMode XML and recovery evidence are in
+`Builds/Validation/Phase18Step2/step6_2/` (ignored).
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
