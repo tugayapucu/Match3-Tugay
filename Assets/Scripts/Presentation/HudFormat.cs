@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Match3.Core;
 
 namespace Match3.Presentation
 {
@@ -35,6 +36,33 @@ namespace Match3.Presentation
         // How full the goal track is, from 0 to 1. Clamped, so a count past the target never overdraws the bar.
         public static float GoalFill(int progress, int target)
         {
+            ValidateGoal(progress, target);
+            return progress >= target ? 1f : (float)progress / target;
+        }
+
+        public static string GoalColorName(TileType goalTileType)
+        {
+            return goalTileType switch
+            {
+                TileType.Red => "RED",
+                TileType.Green => "GREEN",
+                TileType.Blue => "BLUE",
+                TileType.Yellow => "YELLOW",
+                TileType.Purple => "PURPLE",
+                TileType.Orange => "ORANGE",
+                _ => throw new ArgumentOutOfRangeException(nameof(goalTileType), goalTileType,
+                    "A HUD goal must be a normal collectible color."),
+            };
+        }
+
+        public static string GoalRemaining(int progress, int target)
+        {
+            ValidateGoal(progress, target);
+            return progress >= target ? "Goal complete!" : Count(target - progress) + " to go";
+        }
+
+        private static void ValidateGoal(int progress, int target)
+        {
             if (target <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(target), target, "The goal target must be positive.");
@@ -43,8 +71,6 @@ namespace Match3.Presentation
             {
                 throw new ArgumentOutOfRangeException(nameof(progress), progress, "Goal progress cannot be negative.");
             }
-
-            return progress >= target ? 1f : (float)progress / target;
         }
     }
 }
