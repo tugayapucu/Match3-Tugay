@@ -115,6 +115,9 @@ namespace Match3.Presentation
         // Score 150 column minimums.
         public const float CompactMinContentWidth = 722f;
 
+        // B4-A v3 §9: the narrowest shell that fits the Regular mission row and both stat wells.
+        public const float RegularMinContentWidth = 792f;
+
         // The narrowest button whose label stays at a readable size.
         public const float MinButtonWidth = 220f;
 
@@ -145,8 +148,12 @@ namespace Match3.Presentation
                 throw new ArgumentOutOfRangeException(nameof(safeSize), "The SafeArea size and board margin must be finite and non-negative.");
             }
 
-            if (KeepsBoardWidthLimited(Tall, safeSize, boardSideMargin)) return HudTier.Tall;
-            if (KeepsBoardWidthLimited(Regular, safeSize, boardSideMargin)) return HudTier.Regular;
+            float hudWidth = HudWidth(safeSize.x);
+            // Share Regular's content floor so a Tall result can also be displayed as Regular.
+            if (hudWidth < RegularMinContentWidth) return HudTier.Compact;
+
+            if (FitsTier(Tall, safeSize, boardSideMargin, hudWidth)) return HudTier.Tall;
+            if (FitsTier(Regular, safeSize, boardSideMargin, hudWidth)) return HudTier.Regular;
             return HudTier.Compact;
         }
 
@@ -213,11 +220,12 @@ namespace Match3.Presentation
             return new ControlsGeometry(buttonWidth, metrics.ButtonHeight, metrics.ButtonGap);
         }
 
-        private static bool KeepsBoardWidthLimited(HudTierMetrics tier, Vector2 safeSize, float boardSideMargin)
+        private static bool FitsTier(HudTierMetrics tier, Vector2 safeSize, float boardSideMargin, float hudWidth)
         {
             float regionWidth = safeSize.x - 2f * boardSideMargin;
             float regionHeight = safeSize.y - tier.ReservedHeight;
-            return regionWidth > 0f && regionHeight >= regionWidth;
+            // Guard against future tier sizes whose controls exceed the shared content width floor.
+            return hudWidth >= tier.ControlsWidth && regionWidth > 0f && regionHeight >= regionWidth;
         }
 
         private static bool IsFiniteNonNegative(float value)
