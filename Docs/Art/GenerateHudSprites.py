@@ -1,19 +1,20 @@
-"""Compact HUD sprites from the approved B4-A Final Polish v3 design; Python standard library only.
+"""HUD sprites from the approved B4-A Final Polish v3 design; Python standard library only.
 
-Run from any directory: python Docs/Art/GenerateHudSprites.py [--out DIR]
-Default output: Assets/Art/Hud/Compact. Every run writes byte-identical files.
+Run from any directory: python /path/to/GenerateHudSprites.py [--tier compact|regular] [--out DIR]
+The default tier is Compact. Each tier writes to its own folder under Assets/Art/Hud by default.
 
-The values below are the Compact tier's CSS from the v3 design (sizes in Canvas units, u, of the
-1080-wide reference). Sprites are drawn at 2 pixels per unit and imported at 200 pixels per unit,
+Dimensions are in Canvas units (u) at the 1080-wide reference. Sprites are drawn at 2 pixels per
+unit and imported at 200 pixels per unit,
 so they stay sharp where the Canvas scales up (1440-wide screens draw 1.33 pixels per unit).
 
 Shapes are anti-aliased with 4 x 4 samples per pixel. Colours are mixed like the browser that renders
 the design: premultiplied, in sRGB. Blurs use the three box blurs the CSS filter specification
 describes for a Gaussian. Only additions, multiplications, divisions and square roots are used, so
-the output does not depend on the platform's maths library. The fill glow (0 0 8 u @ 45%) is left
-out until it has been reviewed.
+the output does not depend on the platform's maths library. The separate progress-fill glows
+are omitted pending visual review.
 """
 import argparse
+from functools import partial
 import math
 from pathlib import Path
 import struct
@@ -56,6 +57,15 @@ TRACK_SHADOW_COLOR = (0, 0, 0, 0.6)
 TRACK_WIDTH = 2 * (BAR_RADIUS + TRACK_RING) + 16    # long enough that the centre column is uniform
 FILL_WIDTH = 2 * BAR_RADIUS + 4
 FILL_STOPS = ((0.0, (127, 228, 255, 1.0)), (0.45, (58, 168, 255, 1.0)), (1.0, (43, 107, 255, 1.0)))
+FILL_HIGHLIGHT = (255, 255, 255, 0.5)
+
+REGULAR_SHELL_HEIGHT = 440
+REGULAR_SHELL_RADIUS = 48
+REGULAR_SHELL_WIDTH = 2 * REGULAR_SHELL_RADIUS + 4
+REGULAR_WELL_RADIUS = 32
+REGULAR_WELL_WIDTH = 2 * REGULAR_WELL_RADIUS + 4
+REGULAR_BAR_HEIGHT = 24
+REGULAR_BAR_RADIUS = 12
 
 
 def rounded_rect(x0, y0, x1, y1, radius):
@@ -188,80 +198,133 @@ def constant(color):
     return lambda row: value
 
 
-def shell():
-    canvas = Canvas(SHELL_WIDTH, SHELL_HEIGHT)
-    outer = rounded_rect(0, 0, SHELL_WIDTH, SHELL_HEIGHT, SHELL_RADIUS)
+def shell(width=SHELL_WIDTH, height=SHELL_HEIGHT, radius=SHELL_RADIUS):
+    canvas = Canvas(width, height)
+    outer = rounded_rect(0, 0, width, height, radius)
     s = SHELL_STROKE
-    inner = rounded_rect(s, s, SHELL_WIDTH - s, SHELL_HEIGHT - s, SHELL_RADIUS - s)
-    lowered = rounded_rect(s, 2 * s, SHELL_WIDTH - s, SHELL_HEIGHT, SHELL_RADIUS - s)
+    inner = rounded_rect(s, s, width - s, height - s, radius - s)
+    lowered = rounded_rect(s, 2 * s, width - s, height, radius - s)
     stops = ((0.0, SHELL_TOP), (1.0, SHELL_BOTTOM))
-    canvas.paint(coverage(SHELL_WIDTH, SHELL_HEIGHT, outer),
-                 lambda row: mix(stops, (row + 0.5) / (SHELL_HEIGHT * SCALE)))
+    canvas.paint(coverage(width, height, outer), lambda row: mix(stops, (row + 0.5) / (height * SCALE)))
     # Inset 0 2 u highlight: the padding box minus itself moved down 2 u, under the stroke.
-    canvas.paint(coverage(SHELL_WIDTH, SHELL_HEIGHT, lambda x, y: inner(x, y) and not lowered(x, y)),
+    canvas.paint(coverage(width, height, lambda x, y: inner(x, y) and not lowered(x, y)),
                  constant(SHELL_HIGHLIGHT))
-    canvas.paint(coverage(SHELL_WIDTH, SHELL_HEIGHT, lambda x, y: outer(x, y) and not inner(x, y)),
+    canvas.paint(coverage(width, height, lambda x, y: outer(x, y) and not inner(x, y)),
                  constant(SHELL_STROKE_COLOR))
     return canvas
 
 
-def shadow():
-    """The shell's drop shadow. The shell sits SHADOW_MARGIN u from the left and
-    SHADOW_MARGIN - SHADOW_OFFSET u from the top; the shadow is cut away under it."""
-    width = SHELL_WIDTH + 2 * SHADOW_MARGIN
-    top = SHADOW_MARGIN - SHADOW_OFFSET
-    height = top + SHELL_HEIGHT + SHADOW_OFFSET + SHADOW_MARGIN
-    left = SHADOW_MARGIN
-    cast = rounded_rect(left, top + SHADOW_OFFSET, left + SHELL_WIDTH, top + SHADOW_OFFSET + SHELL_HEIGHT, SHELL_RADIUS)
-    body = rounded_rect(left, top, left + SHELL_WIDTH, top + SHELL_HEIGHT, SHELL_RADIUS)
-    blurred = blur(coverage(width, height, cast), width, height, SHADOW_BLUR)
+def shadow(shell_width=SHELL_WIDTH, shell_height=SHELL_HEIGHT, radius=SHELL_RADIUS,
+           offset=SHADOW_OFFSET, blur_radius=SHADOW_BLUR, margin=SHADOW_MARGIN):
+    """Cut the shell body out of its downward-offset drop shadow, as in CSS."""
+    width = shell_width + 2 * margin
+    height = shell_height + 2 * margin
+    top, left = margin - offset, margin
+    cast = rounded_rect(left, margin, left + shell_width, margin + shell_height, radius)
+    body = rounded_rect(left, top, left + shell_width, top + shell_height, radius)
+    blurred = blur(coverage(width, height, cast), width, height, blur_radius)
     under = coverage(width, height, body)
     canvas = Canvas(width, height)
     canvas.paint([b * (1 - u) for b, u in zip(blurred, under)], constant(SHADOW_COLOR))
     return canvas
 
 
-def halo():
-    canvas = Canvas(HALO_SIZE, HALO_SIZE)
-    centre = HALO_SIZE / 2
-    end = 0.7 * math.sqrt(2) * centre        # 70% of the distance to the farthest corner
-    pixels = HALO_SIZE * SCALE
+def halo(size=HALO_SIZE, middle_alpha=None):
+    canvas = Canvas(size, size)
+    centre = size / 2
+    end = 0.7 * math.sqrt(2) * centre
+    middle = 0.48 * math.sqrt(2) * centre
+    middle_amount = middle_alpha / HALO_COLOR[3] if middle_alpha is not None else None
+    pixels = size * SCALE
     amounts = []
     for py in range(pixels):
         for px in range(pixels):
             dx, dy = (px + 0.5) / SCALE - centre, (py + 0.5) / SCALE - centre
             distance = math.sqrt(dx * dx + dy * dy)
-            amounts.append(max(0.0, 1 - distance / end))
+            if middle_amount is None:
+                amount = max(0.0, 1 - distance / end)
+            elif distance <= middle:
+                amount = 1 + (middle_amount - 1) * distance / middle
+            else:
+                amount = max(0.0, middle_amount * (end - distance) / (end - middle))
+            amounts.append(amount)
     canvas.paint(amounts, constant(HALO_COLOR))
     return canvas
 
 
-def track():
-    width, height = TRACK_WIDTH, BAR_HEIGHT + 2 * TRACK_RING
+def track(width=TRACK_WIDTH, bar_height=BAR_HEIGHT, radius=BAR_RADIUS,
+          shadow_offset=TRACK_SHADOW_OFFSET, shadow_blur=TRACK_SHADOW_BLUR):
+    height = bar_height + 2 * TRACK_RING
     ring = TRACK_RING
-    outer = rounded_rect(0, 0, width, height, BAR_RADIUS + ring)
-    bar = rounded_rect(ring, ring, width - ring, height - ring, BAR_RADIUS)
-    lowered = rounded_rect(ring, ring + TRACK_SHADOW_OFFSET, width - ring, height - ring + TRACK_SHADOW_OFFSET, BAR_RADIUS)
+    outer = rounded_rect(0, 0, width, height, radius + ring)
+    bar = rounded_rect(ring, ring, width - ring, height - ring, radius)
     bar_cover = coverage(width, height, bar)
     canvas = Canvas(width, height)
     # The 2 u ring is an outer box-shadow spread: drawn outside the bar only.
     canvas.paint(coverage(width, height, lambda x, y: outer(x, y) and not bar(x, y)), constant(TRACK_RING_COLOR))
     canvas.paint(bar_cover, constant(TRACK_COLOR))
     # Inset shadow: the blurred area outside the lowered bar, kept inside the bar.
-    lit = blur(coverage(width, height, lowered), width, height, TRACK_SHADOW_BLUR)
-    canvas.paint([(1 - l) * c for l, c in zip(lit, bar_cover)], constant(TRACK_SHADOW_COLOR))
+    paint_inset_shadow(canvas, ring, radius, bar_cover, shadow_offset, shadow_blur, TRACK_SHADOW_COLOR)
     return canvas
 
 
-def fill():
-    canvas = Canvas(FILL_WIDTH, BAR_HEIGHT)
-    shape = rounded_rect(0, 0, FILL_WIDTH, BAR_HEIGHT, BAR_RADIUS)
-    canvas.paint(coverage(FILL_WIDTH, BAR_HEIGHT, shape),
-                 lambda row: mix(FILL_STOPS, (row + 0.5) / (BAR_HEIGHT * SCALE)))
+def paint_inset_shadow(canvas, inset, radius, inside, offset, blur_radius, color):
+    width, height = canvas.width, canvas.height
+    lowered = rounded_rect(inset, inset + offset, width - inset, height - inset + offset, radius)
+    lit = blur(coverage(width, height, lowered), width, height, blur_radius)
+    canvas.paint([(1 - light) * area for light, area in zip(lit, inside)], constant(color))
+
+
+def fill(width=FILL_WIDTH, height=BAR_HEIGHT, radius=BAR_RADIUS, highlight=False):
+    canvas = Canvas(width, height)
+    shape = rounded_rect(0, 0, width, height, radius)
+    canvas.paint(coverage(width, height, shape), lambda row: mix(FILL_STOPS, (row + 0.5) / (height * SCALE)))
+    if highlight:
+        lowered = rounded_rect(0, 2, width, height + 2, radius)
+        canvas.paint(coverage(width, height, lambda x, y: shape(x, y) and not lowered(x, y)),
+                     constant(FILL_HIGHLIGHT))
     return canvas
 
 
-SPRITES = {
+def well(height, opacity, shadow_offset, shadow_blur, shadow_opacity):
+    width, radius, stroke = REGULAR_WELL_WIDTH, REGULAR_WELL_RADIUS, 2
+    outer = rounded_rect(0, 0, width, height, radius)
+    inner = rounded_rect(stroke, stroke, width - stroke, height - stroke, radius - stroke)
+    inside = coverage(width, height, inner)
+    canvas = Canvas(width, height)
+    canvas.paint(inside, constant((8, 12, 44, opacity)))
+    paint_inset_shadow(canvas, stroke, radius - stroke, inside, shadow_offset, shadow_blur,
+                       (0, 0, 0, shadow_opacity))
+    canvas.paint(coverage(width, height, lambda x, y: outer(x, y) and not inner(x, y)),
+                 constant(TRACK_RING_COLOR))
+    return canvas
+
+
+def gem_shadow():
+    # A shared ellipse under all six gems. Its centre is 8 u below the 140 u icon centre.
+    size, centre = 176, 88
+    def ellipse(x, y):
+        dx = (x - centre) / 64
+        dy = (y - centre - 8) / 50
+        return dx * dx + dy * dy <= 1
+
+    mask = coverage(size, size, ellipse)
+    canvas = Canvas(size, size)
+    canvas.paint(blur(mask, size, size, 12), constant((0, 0, 0, 0.42)))
+    return canvas
+
+
+def level_rule():
+    width, height = 170, 2
+    canvas = Canvas(width, height)
+    # The prefab mirrors this image for the right rule, with the bright end facing the label.
+    pixels = width * SCALE
+    amounts = [(x + 0.5) / pixels for x in range(pixels)] * (height * SCALE)
+    canvas.paint(amounts, constant((255, 203, 82, 0.40)))
+    return canvas
+
+
+COMPACT_SPRITES = {
     'HudShell.png': shell,
     'HudShellShadow.png': shadow,
     'GoalHalo.png': halo,
@@ -269,14 +332,30 @@ SPRITES = {
     'GoalFill.png': fill,
 }
 
+REGULAR_SPRITES = {
+    'HudShell.png': partial(shell, REGULAR_SHELL_WIDTH, REGULAR_SHELL_HEIGHT, REGULAR_SHELL_RADIUS),
+    'HudShellShadow.png': partial(shadow, REGULAR_SHELL_WIDTH, REGULAR_SHELL_HEIGHT, REGULAR_SHELL_RADIUS,
+                                  offset=28, blur_radius=56, margin=84),
+    'MissionWell.png': partial(well, 216, opacity=0.55, shadow_offset=6, shadow_blur=18, shadow_opacity=0.32),
+    'StatWell.png': partial(well, 96, opacity=0.45, shadow_offset=4, shadow_blur=12, shadow_opacity=0.22),
+    'GoalHalo.png': partial(halo, 160, middle_alpha=0.08),
+    'GemShadow.png': gem_shadow,
+    'LevelRule.png': level_rule,
+    'GoalTrack.png': partial(track, 44, REGULAR_BAR_HEIGHT, REGULAR_BAR_RADIUS, shadow_offset=3, shadow_blur=6),
+    'GoalFill.png': partial(fill, 28, REGULAR_BAR_HEIGHT, REGULAR_BAR_RADIUS, highlight=True),
+}
+
+TIERS = {'compact': COMPACT_SPRITES, 'regular': REGULAR_SPRITES}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--out', type=Path,
-                        default=Path(__file__).resolve().parents[2] / 'Assets/Art/Hud/Compact')
-    target = parser.parse_args().out
+    parser.add_argument('--tier', choices=TIERS, default='compact')
+    parser.add_argument('--out', type=Path)
+    args = parser.parse_args()
+    target = args.out or Path(__file__).resolve().parents[2] / 'Assets/Art/Hud' / args.tier.title()
     target.mkdir(parents=True, exist_ok=True)
-    for name, draw in SPRITES.items():
+    for name, draw in TIERS[args.tier].items():
         data = draw().png()
         (target / name).write_bytes(data)
         print(f'{target / name}: {len(data)} bytes')
