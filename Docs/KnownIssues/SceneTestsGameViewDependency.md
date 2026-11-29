@@ -1,8 +1,10 @@
 # Real-scene tests depend on the local Game view
 
-Status: Open test-environment limitation, recorded during Phase 17 Step 5. No production or test-code fix is included in this step.
+Status: Open test-environment limitation, recorded during Phase 17 Step 5 and updated for Phase 18.2 Step 6.3.
 
 Unity keeps separate Game view size selections for different platform groups. Switching to Android can select Free Aspect even though Player Settings specifies portrait. The Editor preview can therefore be landscape; Player Settings does not make Free Aspect a portrait simulation.
+
+Since Phase 18.2 Step 6.3, the Game view and effective SafeArea determine which HUD the scene uses. At 1080×1920 with the full SafeArea and the reference Canvas scale, the scene selects Regular. Tests that target Compact apply an explicit shorter or narrower SafeArea. Tests that use the current screen derive the expected tier with `HudTierLayout.Select` capped at Regular. Simulated SafeAreas still need a render large enough for their rectangles, so use the reference Game view for the full real-scene suite.
 
 During Phase 17 Step 4, `SceneTouchInputTests` ran at 1086×607 landscape: 11 passed and 5 failed. Four failures were exact confirmation-dimmer coordinate comparisons; the fifth assumed that the covered corner tile lay outside the Main Menu Play button. The same 16 tests passed at 1080×1920 portrait without production, scene or test changes. This establishes a local preview dependency; it does not establish an Android-device defect.
 

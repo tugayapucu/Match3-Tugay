@@ -474,6 +474,100 @@ restored through Unity and verified against Git. The interruption is tracked in
 at Android/1080×1920. Test jobs, PlayMode XML and recovery evidence are in
 `Builds/Validation/Phase18Step2/step6_2/` (ignored).
 
+## 18.2 Step 6.3 result — Regular HUD prefab and scene integration (2026-11-29)
+
+**Status.** Claude independently reviewed the integration and the numeric-spacing follow-up.
+The human accepted the visuals and approved committing and pushing Step 6.3.
+The baseline for this step is `7601096`.
+
+**Prefab and scene.** Added the Regular prefab and its separate Fredoka SemiBold goal-count
+shadow preset through Unity. The scene keeps a single TopBar and BottomControls. Regular is
+an initially inactive sibling of Compact, with references to both roots in SafeAreaLayout
+and both stats views in LevelHudView. Regular uses the 440 u shell, the existing Regular
+sprites with PPU multiplier 1, shared vertical centers and TMP Baseline alignment for paired
+numbers, and one rich-text color label. The fill is proportional and uses the baked art.
+The separate glow remains deferred. Unity reserialized 42 driven Compact column and divider
+RectTransform values when saving the scene. These are layout-group outputs. The Compact
+prefab and the shared Fredoka assets are unchanged.
+
+**Runtime.** SafeAreaLayout requests the existing selector with Regular as its maximum. The
+selector still checks Regular's own width and height requirements and falls back to Compact.
+Only the selected stats root becomes active. Both views receive the same progress and
+catalog-derived level information. Regular formats its additional text before writing any
+fields and is updated first. Rejected progress, level numbers and missing sprites leave
+both views unchanged. BoardCameraFitter, Core, GameFlowController and modal routing are
+unchanged.
+
+| Existing test or fixture | Adaptation and reason |
+| --- | --- |
+| `HudTierLayoutTests` board-cell sweep | Also exercises capped selection. Across the same 31,911 profiles, a Regular maximum returns Regular exactly where the uncapped selector returns Regular or Tall, with the original cell size. Added explicit boundary cases. |
+| `SafeAreaLayoutTests.ApprovedPortraitLayout_StaysInsideSafeArea` | The original Compact full, top-cutout, bottom-gesture and asymmetric-inset checks use shorter explicit SafeAreas, so their widths and control geometry still apply. The tall variants assert the selected Regular root, 440 u bar, 136 u buttons, 40 u gap and 72 u offset. The applicable width at 940 u is now 868 u for Regular and remains about 864.59 u for Compact. Added the 880 u inset and 864×1504 u boundary cases. |
+| `SafeAreaLayoutTests.ApplyLayout_AfterANarrowSafeArea_ReturnsToTheFullLayout` and `Content_FollowsTheWidthContract_AndRecoversWithoutChangingReservedHeight` | Recovery uses a 1440 u Compact area for the prior scale-1 and 112 u shell assertions. The full-height recovery variant expects Regular. Startup fixtures now supply both roots before testing the existing missing-reference guards. |
+| `SceneTouchInputTests.CameraFit_NoRoom_WarnsOnceKeepsCamera_AndRecoversWhenLayoutChanges` and `CameraFit_KeepsTheCellSizeOfThePreviousLayout` | Explicit short areas retain Compact recovery and size checks. The current-screen variants cover the selected tier, with the same camera, picking and original cell-size assertions. |
+| `SceneTouchInputTests.Scene_ButtonRowUsesTheHudButtons_EdgeAligned_WithTheirStyleKept` | Runs with an explicit Compact area and with the current tier derived from the screen. The permitted gap varies by tier. Button identity, anchors, color, transition and label checks carry forward. The minimum- and below-minimum-width cases still exercise Compact. |
+| `SceneTouchInputTests.Scene_StatsViewIsTheCompactPrefabAndShowsTheSessionValues` and `CompactContent_ExpandedOrScaled_RecoversWithUnchangedCellSize` | Use an explicit shorter Compact area for binding and recovery checks. The old width, mode, scale, 112 u height and refitted cell expectations are retained. |
+| `SceneTouchInputTests.Scene_RealGoalMove_UpdatesCompactHudFromTheResolvedSession` | Renamed to cover both views. A real goal-producing touch move runs with Compact active in one case and Regular active in the other. Both views are checked immediately and again after switching away and back. The separate tier-switch test covers confirmation and outcome raycast order, Next Level, progression and Menu visibility. |
+| `TestHud`, `LevelHudViewTests` and `CompactHudViewTests` | The shared fixture includes an inactive Regular view, the original Compact cases remain, and the Regular prefab tests reuse the Compact visible-ink and shared-baseline checks. Added startup and rejected-input coverage for both views. |
+
+**Validation.** Focused EditMode **60/60 passed** and focused PlayMode **144/144
+passed**. Full EditMode **788/788 passed** (783 + 5). Final full PlayMode **447
+passed, 3 explicit hardware timing skips, 0 failed** (415 + 32). The first
+focused run caught an incorrect short-SafeArea fixture height, which was
+corrected. The first full PlayMode run flagged the collect text as overflowing
+at all four Regular widths. Fredoka's 32 u text uses 38.72 u of line metrics.
+Using a 40 u TMP rect centered on the approved 36 u slot keeps the text position
+and clears the metric overflow. The repeat passed with that adjustment. The
+previously recorded Input System error did not recur.
+
+**Initial Unity renders.** At Android/1080×1920, Regular uses a 1008×440 u shell
+and 120 px cells. At the simulated 864×1504 u SafeArea, the 792 u shell and
+fixture values `22 / 22` and `222222` leave **19.18 u** from the visible
+`SCORE` ink to the reserved score box. Cells measure 93.66 px there, matching
+the previous board geometry for that SafeArea. The simulated 1440 u-high
+Compact case retains 120 px cells. In the matched minimum-width screenshots
+with the goal-count underlay on and off, the pixel difference best matches a
+3 px downward shift at the 1:1 Canvas scale. Neither shared Fredoka font
+asset changed. The normal progression key was unchanged and the isolated key
+is absent. SampleScene is clean and idle at Android/1080×1920 with Run In
+Background off. PNGs, geometry and pixel measurements, test jobs and suite XML
+are in `Builds/Validation/Phase18Step2/step6_3/` (ignored). Step 6.4 remains a
+separate visual validation checkpoint.
+
+**Readout-spacing follow-up.** Unity sizes the Regular level and goal texts to their
+preferred widths. A readout group inside the existing LevelRow keeps the entire level
+readout centered. A separate group in CountRow keeps the count flush left and leaves
+a flexible gap before the fixed, right-aligned remaining text. The level-label gap
+is 14 u and the number-to-total gaps are 10 u. Shared baselines and font sizes
+remain the same. This supersedes the initial fixed-width numeric boxes. The layout
+uses Unity's existing layout pass with no custom per-frame measuring. The shared
+`HudFormat.CollectGoalLabel` helper produces the approved rich-text label. The
+startup error specifies that the Compact content must sit directly under `CompactHud`.
+
+**Comparison evidence.** The initial Level 1 and minimum-width fixture captures
+above are the before images. The after images, geometry readbacks and test evidence
+are in `Builds/Validation/Phase18Step2/step6_3/readout-spacing/` (ignored). At the
+1080×1920 reference, the visible gap from `LEVEL` to `1` is 15.40 u and the goal
+count's ink starts 1.47 u from the visible `COLLECT` edge. At 792 u the widest
+fixture still has 19.18 u from the visible `SCORE` label to the reserved score box.
+The Compact capture matches the before PNG byte for byte, board cell measurements
+match the original captures, and the scene file was unchanged by the follow-up.
+
+**Follow-up tests.** The 792 u and 1008 u prefab cases cover one and two digits,
+including 9 → 10 (written while inactive, then activated) and recovery to the
+original single-digit widths. They check centering, gaps, baselines, visible ink
+and the right-aligned remaining text. The first focused run exposed stale
+characters in TMP's reused buffer when the value returned from two digits to one.
+The shared ink assertion now checks only the current character count. Focused
+EditMode **41/41** and PlayMode **146/146** passed. Full EditMode **790/790 passed**
+(788 + 2). Full PlayMode **449 passed, 3 expected timing skips, 0 failed**
+(447 + 2). The Input System error did not recur. SampleScene is clean and idle
+at Android/1080×1920 with Run In Background off.
+
+**Asymmetric SafeAreas.** At 940 u of safe width, the centered Regular shell is
+868 u and the planned board panel based on the fitted cells is 864.59 u. At
+880 u of safe width, they measure 808 u and 803.12 u. Assess the slight difference
+when the board panel is implemented.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
