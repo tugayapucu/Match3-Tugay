@@ -18,13 +18,20 @@ namespace Match3.Presentation
         [SerializeField] private TMP_Text levelTotalText;
         [SerializeField] private Image goalIcon;
         [SerializeField] private Image goalFill;
+        [SerializeField] private TMP_Text goalColorText;
+        [SerializeField] private TMP_Text goalRemainingText;
 
-        public void ValidateConfiguration()
+        public void ValidateConfiguration(bool requireGoalDetails = false)
         {
             if (movesText == null || scoreText == null || goalCountText == null || goalTotalText == null
                 || levelNumberText == null || levelTotalText == null || goalIcon == null || goalFill == null)
             {
                 throw new InvalidOperationException("Assign every level, moves, score and goal text, the goal icon and fill to HudStatsView.");
+            }
+
+            if ((goalColorText != null) != requireGoalDetails || (goalRemainingText != null) != requireGoalDetails)
+            {
+                throw new InvalidOperationException("Assign both goal detail texts for Regular HUD and leave both empty for Compact HUD.");
             }
         }
 
@@ -46,6 +53,13 @@ namespace Match3.Presentation
             string count = HudFormat.Count(progress.GoalProgress);
             string total = HudFormat.OutOf(progress.GoalTarget);
             float fraction = HudFormat.GoalFill(progress.GoalProgress, progress.GoalTarget);
+            string color = null;
+            string remaining = null;
+            if (goalColorText != null)
+            {
+                color = HudFormat.CollectGoalLabel(progress.GoalTileType);
+                remaining = HudFormat.GoalRemaining(progress.GoalProgress, progress.GoalTarget);
+            }
 
             movesText.text = moves;
             scoreText.text = score;
@@ -55,6 +69,11 @@ namespace Match3.Presentation
             // Anchors also follow later layout changes; no per-frame code or artificial minimum fill.
             goalFill.rectTransform.anchorMax = new Vector2(fraction, 1f);
             goalFill.enabled = fraction > 0f;
+            if (goalColorText != null)
+            {
+                goalColorText.text = color;
+                goalRemainingText.text = remaining;
+            }
         }
 
         public void ShowLevel(int number, int count)

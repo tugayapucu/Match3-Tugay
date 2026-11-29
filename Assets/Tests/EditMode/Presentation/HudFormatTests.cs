@@ -80,6 +80,13 @@ namespace Match3.Presentation.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => HudFormat.GoalColorName(goal));
         }
 
+        [TestCase(TileType.Red, "COLLECT · <color=#F4F6FF>RED</color>")]
+        [TestCase(TileType.Yellow, "COLLECT · <color=#F4F6FF>YELLOW</color>")]
+        public void CollectGoalLabel_ColorsOnlyTheGoalWord(TileType goal, string expected)
+        {
+            Assert.That(HudFormat.CollectGoalLabel(goal), Is.EqualTo(expected));
+        }
+
         [TestCase(0, 22, "22 to go")]
         [TestCase(6, 22, "16 to go")]
         [TestCase(21, 22, "1 to go")]

@@ -183,7 +183,7 @@ namespace Match3.Presentation.Tests
             Canvas.ForceUpdateCanvases();
         }
 
-        private static void AssertSameBaseline(TMP_Text a, TMP_Text b)
+        internal static void AssertSameBaseline(TMP_Text a, TMP_Text b)
         {
             float yA = a.transform.TransformPoint(new Vector3(0, a.textInfo.characterInfo[0].baseLine)).y;
             float yB = b.transform.TransformPoint(new Vector3(0, b.textInfo.characterInfo[0].baseLine)).y;
@@ -192,10 +192,12 @@ namespace Match3.Presentation.Tests
 
         // These texts have no outline, underlay, synthetic bold or italic. Glyph metrics describe ink;
         // TMP's vertex quads additionally include transparent SDF padding and are not an ink-fit test.
-        private static void AssertVisibleInkInside(TMP_Text text, RectTransform container)
+        internal static void AssertVisibleInkInside(TMP_Text text, RectTransform container)
         {
-            foreach (var character in text.textInfo.characterInfo)
+            // TMP reuses this buffer. Entries beyond characterCount can retain a longer earlier value.
+            for (int i = 0; i < text.textInfo.characterCount; i++)
             {
+                var character = text.textInfo.characterInfo[i];
                 if (!character.isVisible) continue;
                 var metrics = character.textElement.glyph.metrics;
                 float left = character.origin + metrics.horizontalBearingX * character.scale;

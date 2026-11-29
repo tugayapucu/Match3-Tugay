@@ -61,6 +61,11 @@ namespace Match3.Presentation
             return progress >= target ? "Goal complete!" : Count(target - progress) + " to go";
         }
 
+        public static string CollectGoalLabel(TileType goalTileType)
+        {
+            return "COLLECT · <color=#F4F6FF>" + GoalColorName(goalTileType) + "</color>";
+        }
+
         private static void ValidateGoal(int progress, int target)
         {
             if (target <= 0)
