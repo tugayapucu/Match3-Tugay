@@ -141,18 +141,21 @@ namespace Match3.Presentation
 
         // safeSize is the SafeArea in Canvas units; boardSideMargin is the margin BoardCameraFitter uses.
         // When even Compact leaves no room, it is still Compact: BoardCameraFitter then pauses as it does today.
-        public static HudTier Select(Vector2 safeSize, float boardSideMargin)
+        public static HudTier Select(Vector2 safeSize, float boardSideMargin, HudTier maxTier = HudTier.Tall)
         {
             if (!IsFiniteNonNegative(safeSize.x) || !IsFiniteNonNegative(safeSize.y) || !IsFiniteNonNegative(boardSideMargin))
             {
                 throw new ArgumentOutOfRangeException(nameof(safeSize), "The SafeArea size and board margin must be finite and non-negative.");
             }
 
+            if (maxTier != HudTier.Compact && maxTier != HudTier.Regular && maxTier != HudTier.Tall)
+                throw new ArgumentOutOfRangeException(nameof(maxTier), maxTier, "Unknown HUD tier.");
+
             float hudWidth = HudWidth(safeSize.x);
             // Share Regular's content floor so a Tall result can also be displayed as Regular.
-            if (hudWidth < RegularMinContentWidth) return HudTier.Compact;
+            if (maxTier == HudTier.Compact || hudWidth < RegularMinContentWidth) return HudTier.Compact;
 
-            if (FitsTier(Tall, safeSize, boardSideMargin, hudWidth)) return HudTier.Tall;
+            if (maxTier == HudTier.Tall && FitsTier(Tall, safeSize, boardSideMargin, hudWidth)) return HudTier.Tall;
             if (FitsTier(Regular, safeSize, boardSideMargin, hudWidth)) return HudTier.Regular;
             return HudTier.Compact;
         }
