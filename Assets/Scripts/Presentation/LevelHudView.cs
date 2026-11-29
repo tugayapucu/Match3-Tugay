@@ -14,6 +14,7 @@ namespace Match3.Presentation
     {
         // Writes level and progress values; this view picks the goal sprite and decides when.
         [SerializeField] private HudStatsView stats;
+        [SerializeField] private HudStatsView regularStats;
         [SerializeField] private Button restartButton;
         [SerializeField] private Button gameplayMenuButton;
 
@@ -69,14 +70,15 @@ namespace Match3.Presentation
 
         public void ValidateConfiguration()
         {
-            if (stats == null || restartButton == null || gameplayMenuButton == null
+            if (stats == null || regularStats == null || stats == regularStats || restartButton == null || gameplayMenuButton == null
                 || outcomePanel == null || outcomeTitleText == null || outcomeScoreText == null || playAgainButton == null
                 || outcomeActionText == null || outcomeMenuButton == null || outcomeDimmer == null)
             {
                 throw new InvalidOperationException(
-                    "Assign the stats view, every outcome text, all four buttons, the outcome panel and its dimmer before initializing.");
+                    "Assign both distinct stats views, every outcome text, all four buttons, the outcome panel and its dimmer before initializing.");
             }
             stats.ValidateConfiguration();
+            regularStats.ValidateConfiguration(requireGoalDetails: true);
 
             // Every goal color is checked now, so a missing sprite fails at startup rather than on some later level.
             if (redGoalSprite == null || greenGoalSprite == null || blueGoalSprite == null
@@ -146,6 +148,9 @@ namespace Match3.Presentation
                 throw new InvalidOperationException($"Assign the {progress.GoalTileType} goal sprite before showing it.");
             }
 
+            // Regular validates its extra text before writing. Both views then receive the same valid values,
+            // including the inactive view, so layout switches never need to restore a snapshot.
+            regularStats.Show(progress, goalSprite);
             stats.Show(progress, goalSprite);
 
             levelOver = progress.Status != LevelStatus.Playing;
@@ -209,6 +214,7 @@ namespace Match3.Presentation
         // Flow supplies the one-based catalog position and total; this only forwards display values.
         public void SetLevel(int number, int count)
         {
+            regularStats.ShowLevel(number, count);
             stats.ShowLevel(number, count);
         }
 

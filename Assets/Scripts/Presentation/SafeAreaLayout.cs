@@ -3,12 +3,14 @@ using UnityEngine;
 
 namespace Match3.Presentation
 {
-    // Keeps the HUD and the bottom buttons inside the device's usable screen area, sized by the Compact tier.
+    // Fits the HUD and shared bottom buttons to the device's usable screen area.
     [RequireComponent(typeof(RectTransform))]
     public sealed class SafeAreaLayout : MonoBehaviour
     {
         [SerializeField] private RectTransform topBar;
+        [SerializeField] private RectTransform compactRoot;
         [SerializeField] private RectTransform compactContent;
+        [SerializeField] private RectTransform regularRoot;
         [SerializeField] private RectTransform bottomControls;
         [SerializeField] private RectTransform menuButton;
         [SerializeField] private RectTransform restartButton;
@@ -39,9 +41,15 @@ namespace Match3.Presentation
                 throw new InvalidOperationException("Assign a Canvas, TopBar and BottomControls to SafeAreaLayout.");
             }
 
-            if (compactContent == null || compactContent == topBar || !compactContent.IsChildOf(topBar))
+            if (compactRoot == null || regularRoot == null || compactRoot == regularRoot
+                || compactRoot.parent != topBar || regularRoot.parent != topBar)
             {
-                throw new InvalidOperationException("Assign the Compact HUD content inside TopBar to SafeAreaLayout.");
+                throw new InvalidOperationException("Assign distinct Compact and Regular HUD roots under TopBar to SafeAreaLayout.");
+            }
+
+            if (compactContent == null || compactContent.parent != compactRoot)
+            {
+                throw new InvalidOperationException("Assign the content directly under CompactHud to SafeAreaLayout.");
             }
 
             // The buttons are sized here but must sit in the row the fitter reads, or the board could overlap them.
@@ -99,19 +107,26 @@ namespace Match3.Presentation
             safeAreaRoot.offsetMin = Vector2.zero;
             safeAreaRoot.offsetMax = Vector2.zero;
 
-            // Compact on every screen for now; tier selection is not active yet. The tier metrics also set the
-            // vertical offsets, so the height reserved for the HUD and buttons has a single source.
             Vector2 safeSize = safeArea.size / scaleFactor;
-            HudTierMetrics tier = HudTierLayout.Compact;
-            CompactHudGeometry hud = HudTierLayout.CompactHud(safeSize, sideMargin);
+            HudTierMetrics tier = HudTierLayout.Metrics(HudTierLayout.Select(safeSize, sideMargin, HudTier.Regular));
+            bool useCompact = tier.Tier == HudTier.Compact;
+            float hudWidth;
+            if (useCompact)
+            {
+                CompactHudGeometry hud = HudTierLayout.CompactHud(safeSize, sideMargin);
+                hudWidth = hud.Width;
+                // Only the content scales. Explicitly assign 1 on recovery from a narrow SafeArea.
+                compactContent.sizeDelta = new Vector2(hud.ContentWidth, tier.HudHeight);
+                compactContent.localScale = new Vector3(hud.ContentScale, hud.ContentScale, 1f);
+            }
+            else
+            {
+                hudWidth = HudTierLayout.HudWidth(safeSize.x);
+            }
             ControlsGeometry row = HudTierLayout.FitControls(tier.Tier, safeSize.x);
 
-            // The shell and the rectangle the fitter reads stay full-height. Only the content scales;
-            // always assign the scale, including 1 on recovery from a narrow SafeArea.
             topBar.anchoredPosition = new Vector2(0f, -tier.TopOffset);
-            topBar.sizeDelta = new Vector2(hud.Width, tier.HudHeight);
-            compactContent.sizeDelta = new Vector2(hud.ContentWidth, tier.HudHeight);
-            compactContent.localScale = new Vector3(hud.ContentScale, hud.ContentScale, 1f);
+            topBar.sizeDelta = new Vector2(hudWidth, tier.HudHeight);
 
             // The scene anchors Menu to the row's left edge and Restart to its right edge, so the gap is what
             // remains between them.
@@ -120,6 +135,17 @@ namespace Match3.Presentation
             var buttonSize = new Vector2(row.ButtonWidth, row.ButtonHeight);
             menuButton.sizeDelta = buttonSize;
             restartButton.sizeDelta = buttonSize;
+
+            if (useCompact)
+            {
+                regularRoot.gameObject.SetActive(false);
+                compactRoot.gameObject.SetActive(true);
+            }
+            else
+            {
+                compactRoot.gameObject.SetActive(false);
+                regularRoot.gameObject.SetActive(true);
+            }
 
             lastSafeArea = safeArea;
             lastScreenSize = screenSize;

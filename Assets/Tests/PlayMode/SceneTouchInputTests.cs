@@ -341,7 +341,7 @@ namespace Match3.Presentation.Tests
         }
 
         [UnityTest]
-        public IEnumerator CameraFit_NoRoom_WarnsOnceKeepsCamera_AndRecoversWhenLayoutChanges()
+        public IEnumerator CameraFit_NoRoom_WarnsOnceKeepsCamera_AndRecoversWhenLayoutChanges([Values(false, true)] bool recoverCompact)
         {
             var layout = hud.GetComponentInParent<SafeAreaLayout>();
             float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
@@ -373,25 +373,35 @@ namespace Match3.Presentation.Tests
             // A changed usable layout must fit again rather than retaining a cached failed attempt.
             inputCamera.orthographicSize = 77f;
             inputCamera.transform.position = new Vector3(12f, 13f, previousPosition.z);
-            layout.ApplyLayout(Screen.safeArea, screenSize, scale);
-            CompactHudGeometry recovered = HudTierLayout.CompactHud(Screen.safeArea.size / scale, layout.SideMargin);
-            Assert.That(recovered.Mode, Is.EqualTo(CompactHudMode.Aligned));
-            Assert.That(recovered.ContentScale, Is.EqualTo(1f));
-            Assert.That(layout.TopBar.rect.width, Is.EqualTo(recovered.Width).Within(0.001f));
-            Assert.That(layout.TopBar.rect.height, Is.EqualTo(112f));
+            Rect recoveryArea = recoverCompact ? new Rect(0, 0, Screen.width, 1440f * scale) : Screen.safeArea;
+            layout.ApplyLayout(recoveryArea, screenSize, scale);
+            HudTier tier = HudTierLayout.Select(recoveryArea.size / scale, layout.SideMargin, HudTier.Regular);
+            Assert.That(layout.TopBar.rect.height, Is.EqualTo(HudTierLayout.Metrics(tier).HudHeight));
+            if (recoverCompact)
+            {
+                Assert.That(tier, Is.EqualTo(HudTier.Compact));
+                CompactHudGeometry recovered = HudTierLayout.CompactHud(recoveryArea.size / scale, layout.SideMargin);
+                Assert.That(recovered.Mode, Is.EqualTo(CompactHudMode.Aligned));
+                Assert.That(recovered.ContentScale, Is.EqualTo(1f));
+                Assert.That(layout.TopBar.rect.width, Is.EqualTo(recovered.Width).Within(0.001f));
+                Assert.That(layout.TopBar.rect.height, Is.EqualTo(112f));
+            }
             yield return null;
             yield return null;
             AssertCameraFitAndPicking();
         }
 
-        // Compact reserves exactly the height the old 96 u bar and 128 u buttons did, so every cell keeps its size:
+        // Compare either active tier to the old 96 u bar and 128 u buttons:
         // 120 px at 1080x1920 and 95.61 px with the 120/90 inset (an 880x1730 SafeArea).
         [UnityTest]
-        public IEnumerator CameraFit_KeepsTheCellSizeOfThePreviousLayout([Values(false, true)] bool inset)
+        public IEnumerator CameraFit_KeepsTheCellSizeOfThePreviousLayout(
+            [Values(false, true)] bool inset, [Values(false, true)] bool compact)
         {
             var layout = hud.GetComponentInParent<SafeAreaLayout>();
             float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
             Rect safe = inset ? new Rect(120f, 90f, Screen.width - 200f, Screen.height - 190f) : Screen.safeArea;
+            if (compact)
+                safe.height = 1440f * scale;
             layout.enabled = false;
             layout.ApplyLayout(safe, new Vector2Int(Screen.width, Screen.height), scale);
             yield return null;
@@ -411,9 +421,13 @@ namespace Match3.Presentation.Tests
         }
 
         [UnityTest]
-        public IEnumerator Scene_ButtonRowUsesTheHudButtons_EdgeAligned_WithTheirStyleKept()
+        public IEnumerator Scene_ButtonRowUsesTheHudButtons_EdgeAligned_WithTheirStyleKept([Values(false, true)] bool compact)
         {
             var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            if (compact)
+            {
+                yield return ApplySafeArea(new Rect(0, 0, 1080, 1440));
+            }
             var menu = Read<RectTransform>(layout, "menuButton");
             var restart = Read<RectTransform>(layout, "restartButton");
             Assert.That(menu, Is.SameAs(Read<Button>(hud, "gameplayMenuButton").transform));
@@ -434,7 +448,9 @@ namespace Match3.Presentation.Tests
             float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
             Assert.That(left.xMin, Is.EqualTo(row.xMin).Within(0.1f));
             Assert.That(right.xMax, Is.EqualTo(row.xMax).Within(0.1f));
-            Assert.That((right.xMin - left.xMax) / scale, Is.EqualTo(HudTierLayout.Compact.ButtonGap).Within(0.1f));
+            HudTier tier = compact ? HudTier.Compact
+                : HudTierLayout.Select(Screen.safeArea.size / scale, layout.SideMargin, HudTier.Regular);
+            Assert.That((right.xMin - left.xMax) / scale, Is.EqualTo(HudTierLayout.Metrics(tier).ButtonGap).Within(0.1f));
 
             foreach (RectTransform button in new[] { menu, restart })
             {
@@ -935,9 +951,11 @@ namespace Match3.Presentation.Tests
         [UnityTest]
         public IEnumerator Scene_StatsViewIsTheCompactPrefabAndShowsTheSessionValues()
         {
+            yield return ApplySafeArea(new Rect(0, 0, 1080, 1440));
             var stats = Read<HudStatsView>(hud, "stats");
             Transform topBar = hud.GetComponentInParent<SafeAreaLayout>().TopBar;
             Transform compact = topBar.Find("CompactHud");
+            Assert.That(compact.gameObject.activeSelf, Is.True);
             Assert.That(stats.transform, Is.SameAs(compact));
             var moves = Read<TMPro.TMP_Text>(stats, "movesText");
             var score = Read<TMPro.TMP_Text>(stats, "scoreText");
@@ -964,8 +982,16 @@ namespace Match3.Presentation.Tests
         }
 
         [UnityTest]
-        public IEnumerator Scene_RealGoalMove_UpdatesCompactHudFromTheResolvedSession()
+        public IEnumerator Scene_RealGoalMove_UpdatesBothHudViewsAcrossTierSwitches([Values(false, true)] bool startCompact)
         {
+            var firstTier = startCompact ? HudTier.Compact : HudTier.Regular;
+            var secondTier = startCompact ? HudTier.Regular : HudTier.Compact;
+            var firstArea = new Rect(0, 0, 1080, startCompact ? 1440 : 1920);
+            var secondArea = new Rect(0, 0, 1080, startCompact ? 1920 : 1440);
+            yield return ApplySafeArea(firstArea);
+            var compact = Read<HudStatsView>(hud, "stats");
+            var regular = Read<HudStatsView>(hud, "regularStats");
+            AssertActiveStats(compact, regular, firstTier);
             var progress = bootstrap.LevelProgress;
             var board = Read<Board>(bootstrap, "board");
             var scratch = new Board(board.Width, board.Height);
@@ -982,13 +1008,13 @@ namespace Match3.Presentation.Tests
             });
             Assert.That(goalMove.first, Is.Not.EqualTo(goalMove.second), "The starting board must offer a goal match.");
 
-            var stats = Read<HudStatsView>(hud, "stats");
-            var fill = Read<Image>(stats, "goalFill");
             int movesBefore = progress.MovesRemaining;
             int scoreBefore = progress.Score;
             int goalBefore = progress.GoalProgress;
             Assert.That(goalBefore, Is.Zero);
-            Assert.That(fill.enabled, Is.False);
+            AssertStatsMatchSession(compact);
+            AssertStatsMatchSession(regular);
+            Vector2 pair = inputCamera.WorldToScreenPoint(Vector3.one) - inputCamera.WorldToScreenPoint(Vector3.zero);
 
             Vector2 firstPoint = inputCamera.WorldToScreenPoint(boardView.GetTileView(goalMove.first).transform.position);
             Vector2 secondPoint = inputCamera.WorldToScreenPoint(boardView.GetTileView(goalMove.second).transform.position);
@@ -1014,12 +1040,100 @@ namespace Match3.Presentation.Tests
             Assert.That(progress.MovesRemaining, Is.EqualTo(movesBefore - 1));
             Assert.That(progress.Score, Is.GreaterThan(scoreBefore));
             Assert.That(progress.GoalProgress, Is.GreaterThan(goalBefore));
+            AssertStatsMatchSession(regular);
+            AssertStatsMatchSession(compact);
+            yield return ApplySafeArea(secondArea);
+            AssertActiveStats(compact, regular, secondTier);
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
+            AssertStatsMatchSession(compact);
+            AssertStatsMatchSession(regular);
+            AssertCameraFitAndPicking();
+
+            yield return ApplySafeArea(firstArea);
+            AssertActiveStats(compact, regular, firstTier);
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
+            AssertStatsMatchSession(compact);
+            AssertStatsMatchSession(regular);
+            Assert.That((inputCamera.WorldToScreenPoint(Vector3.one) - inputCamera.WorldToScreenPoint(Vector3.zero)).x,
+                Is.EqualTo(pair.x).Within(.01f));
+            AssertCameraFitAndPicking();
+        }
+
+        [UnityTest]
+        public IEnumerator TierSwitch_WhileConfirmationOrOutcomeIsVisible_KeepsFlowAndHitTargets()
+        {
+            Assert.That(flow.Restart(), Is.True);
+            yield return ApplySafeArea(new Rect(0, 0, 1080, 1440));
+            var confirmation = Read<ConfirmationView>(flow, "confirmation");
+            var confirm = Read<Button>(confirmation, "confirmButton");
+            AssertFirstRaycastHits(confirm);
+            Assert.That(flow.Confirm(), Is.True);
+            ReportMove(new ResolutionResult(Enumerable.Repeat(bootstrap.LevelProgress.GoalTileType, bootstrap.LevelProgress.GoalTarget)));
+            yield return ApplySafeArea(new Rect(0, 0, 1080, 1920));
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
+            var outcome = Read<Button>(hud, "playAgainButton");
+            AssertFirstRaycastHits(outcome);
+            Assert.That(flow.Progression, Is.EqualTo(1));
+            Assert.That(flow.Next(), Is.True);
+            Assert.That(flow.CurrentLevelIndex, Is.EqualTo(1));
+            AssertStatsMatchSession(Read<HudStatsView>(hud, "stats"));
+            AssertStatsMatchSession(Read<HudStatsView>(hud, "regularStats"));
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(flow.Confirm(), Is.True);
+            yield return null;
+            Assert.That(hud.GetComponent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(Read<GameObject>(hud, "outcomeDimmer").activeSelf, Is.False);
+        }
+
+        private static void AssertFirstRaycastHits(Button button)
+        {
+            var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            var pointer = new UnityEngine.EventSystems.PointerEventData(eventSystem)
+                { position = ScreenRect((RectTransform)button.transform).center };
+            eventSystem.RaycastAll(pointer, hits);
+            Assert.That(hits, Is.Not.Empty, button.name);
+            Assert.That(hits[0].gameObject.transform.IsChildOf(button.transform), Is.True, button.name);
+        }
+
+        private void AssertStatsMatchSession(HudStatsView stats)
+        {
+            LevelProgress progress = bootstrap.LevelProgress;
+            var fill = Read<Image>(stats, "goalFill");
             Assert.That(Read<TMPro.TMP_Text>(stats, "movesText").text, Is.EqualTo(HudFormat.Count(progress.MovesRemaining)));
             Assert.That(Read<TMPro.TMP_Text>(stats, "scoreText").text, Is.EqualTo(HudFormat.Count(progress.Score)));
             Assert.That(Read<TMPro.TMP_Text>(stats, "goalCountText").text, Is.EqualTo(HudFormat.Count(progress.GoalProgress)));
             Assert.That(Read<TMPro.TMP_Text>(stats, "goalTotalText").text, Is.EqualTo(HudFormat.OutOf(progress.GoalTarget)));
-            Assert.That(fill.enabled, Is.True);
+            Assert.That(fill.enabled, Is.EqualTo(progress.GoalProgress > 0));
             Assert.That(fill.rectTransform.anchorMax.x, Is.EqualTo((float)progress.GoalProgress / progress.GoalTarget).Within(.0001f));
+            Assert.That(Read<TMPro.TMP_Text>(stats, "levelNumberText").text, Is.EqualTo(HudFormat.Count(flow.CurrentLevelIndex + 1)));
+            Assert.That(Read<TMPro.TMP_Text>(stats, "levelTotalText").text, Is.EqualTo(HudFormat.OutOf(Read<LevelCatalog>(flow, "catalog").Count)));
+            Assert.That(Read<Image>(stats, "goalIcon").sprite,
+                Is.SameAs(Read<Sprite>(hud, progress.GoalTileType.ToString().ToLowerInvariant() + "GoalSprite")));
+            var color = Read<TMPro.TMP_Text>(stats, "goalColorText");
+            if (color != null)
+            {
+                Assert.That(color.text, Is.EqualTo(HudFormat.CollectGoalLabel(progress.GoalTileType)));
+                Assert.That(Read<TMPro.TMP_Text>(stats, "goalRemainingText").text,
+                    Is.EqualTo(HudFormat.GoalRemaining(progress.GoalProgress, progress.GoalTarget)));
+            }
+        }
+
+        private static void AssertActiveStats(HudStatsView compact, HudStatsView regular, HudTier tier)
+        {
+            Assert.That(compact.gameObject.activeSelf, Is.EqualTo(tier == HudTier.Compact));
+            Assert.That(regular.gameObject.activeSelf, Is.EqualTo(tier == HudTier.Regular));
+        }
+
+        private IEnumerator ApplySafeArea(Rect units)
+        {
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
+            layout.enabled = false;
+            layout.ApplyLayout(new Rect(units.position * scale, units.size * scale),
+                new Vector2Int(Screen.width, Screen.height), scale);
+            yield return null;
+            yield return null;
         }
 
         [UnityTest]
@@ -1049,7 +1163,7 @@ namespace Match3.Presentation.Tests
             Assert.That((high.x - low.x) / 8, Is.EqualTo(expectedCell).Within(.01f));
             AssertCameraFitAndPicking();
 
-            layout.ApplyLayout(Screen.safeArea, new Vector2Int(Screen.width, Screen.height), scale);
+            layout.ApplyLayout(new Rect(0, 0, Screen.width, 1440f * scale), new Vector2Int(Screen.width, Screen.height), scale);
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             yield return null;

@@ -25,7 +25,9 @@ namespace Match3.Presentation.Tests
             topBar.pivot = new Vector2(0.5f, 1f);
             topBar.anchoredPosition = new Vector2(0f, -24f);
             topBar.sizeDelta = new Vector2(1008f, 112f);
-            var content = CreateRect("Content", topBar);
+            var compact = CreateRect("CompactHud", topBar);
+            var regular = CreateRect("RegularHud", topBar);
+            var content = CreateRect("Content", compact);
             content.sizeDelta = new Vector2(1008f, 112f);
 
             var controls = CreateRect("BottomControls", hud);
@@ -50,7 +52,9 @@ namespace Match3.Presentation.Tests
 
             layout = safeRoot.gameObject.AddComponent<SafeAreaLayout>();
             Set("topBar", topBar);
+            Set("compactRoot", compact);
             Set("compactContent", content);
+            Set("regularRoot", regular);
             Set("bottomControls", controls);
             Set("menuButton", menu);
             Set("restartButton", restart);
@@ -65,12 +69,18 @@ namespace Match3.Presentation.Tests
         }
 
         // The bar matches the board panel (8.4 cells): 1008 u while the board is 120 u cells, 864.59 u at 940 wide.
-        [TestCase(0, 0, 1080, 1920, 1008f, TestName = "NoCutout")]
-        [TestCase(0, 0, 1080, 1820, 1008f, TestName = "TopCutout")]
-        [TestCase(0, 80, 1080, 1840, 1008f, TestName = "BottomGestureInset")]
-        [TestCase(60, 70, 940, 1750, 864.58537f, TestName = "AsymmetricInsetsShrinkTopBar")]
+        [TestCase(0, 0, 1080, 1480, 1008f, HudTier.Compact, TestName = "Compact_NoCutout")]
+        [TestCase(0, 0, 1080, 1380, 1008f, HudTier.Compact, TestName = "Compact_TopCutout")]
+        [TestCase(0, 80, 1080, 1400, 1008f, HudTier.Compact, TestName = "Compact_BottomGestureInset")]
+        [TestCase(60, 70, 940, 1440, 864.58537f, HudTier.Compact, TestName = "Compact_AsymmetricInsets")]
+        [TestCase(0, 0, 1080, 1920, 1008f, HudTier.Regular, TestName = "Regular_NoCutout")]
+        [TestCase(0, 0, 1080, 1820, 1008f, HudTier.Regular, TestName = "Regular_TopCutout")]
+        [TestCase(0, 80, 1080, 1840, 1008f, HudTier.Regular, TestName = "Regular_BottomGestureInset")]
+        [TestCase(60, 70, 940, 1750, 868f, HudTier.Regular, TestName = "Regular_AsymmetricInsets")]
+        [TestCase(120, 90, 880, 1730, 808f, HudTier.Regular, TestName = "Regular_NarrowAsymmetricInsets")]
+        [TestCase(108, 70, 864, 1504, 792f, HudTier.Regular, TestName = "Regular_ExactWidthAndHeightFloor")]
         public void ApprovedPortraitLayout_StaysInsideSafeArea(
-            int x, int y, int width, int height, float expectedBarWidth)
+            int x, int y, int width, int height, float expectedBarWidth, HudTier expectedTier)
         {
             var safeArea = new Rect(x, y, width, height);
             layout.ApplyLayout(safeArea, new Vector2Int(1080, 1920), 1f);
@@ -89,10 +99,11 @@ namespace Match3.Presentation.Tests
             Assert.That(root.offsetMax, Is.EqualTo(Vector2.zero));
 
             Assert.That(topBar.sizeDelta.x, Is.EqualTo(expectedBarWidth).Within(0.01f));
-            Assert.That(topBar.sizeDelta.y, Is.EqualTo(112f));
+            HudTierMetrics metrics = HudTierLayout.Metrics(expectedTier);
+            AssertRoots(expectedTier);
+            Assert.That(topBar.sizeDelta.y, Is.EqualTo(metrics.HudHeight));
             Assert.That(topBar.anchoredPosition, Is.EqualTo(new Vector2(0f, -24f)));
-            Assert.That(controls.sizeDelta, Is.EqualTo(new Vector2(712f, 112f)));
-            Assert.That(controls.anchoredPosition, Is.EqualTo(new Vector2(0f, 48f)));
+            AssertRow(metrics.ButtonWidth, expectedTier);
             Assert.That(card.sizeDelta, Is.EqualTo(new Vector2(640f, 400f)));
 
             float centerX = safeArea.center.x;
@@ -101,7 +112,7 @@ namespace Match3.Presentation.Tests
             float barBottom = safeArea.yMax - 24f - topBar.rect.height;
             float controlsLeft = centerX - controls.rect.width / 2f;
             float controlsRight = centerX + controls.rect.width / 2f;
-            float controlsTop = safeArea.yMin + 48f + controls.rect.height;
+            float controlsTop = safeArea.yMin + metrics.BottomOffset + controls.rect.height;
 
             // The HUD and buttons use the HUD margin (36 u); the board keeps its own 48 u margin.
             float hudMargin = HudTierLayout.HudSideMargin;
@@ -138,16 +149,18 @@ namespace Match3.Presentation.Tests
             Assert.That(layout.BottomControls.sizeDelta.x, Is.LessThanOrEqualTo(width - 2f * HudTierLayout.HudSideMargin));
         }
 
-        [Test]
-        public void ApplyLayout_AfterANarrowSafeArea_ReturnsToTheFullLayout()
+        [TestCase(1440, HudTier.Compact)]
+        [TestCase(1920, HudTier.Regular)]
+        public void ApplyLayout_AfterANarrowSafeArea_ReturnsToTheFullLayout(int height, HudTier expectedTier)
         {
             layout.ApplyLayout(new Rect(290, 0, 500, 1920), new Vector2Int(1080, 1920), 1f);
-            layout.ApplyLayout(new Rect(0, 0, 1080, 1920), new Vector2Int(1080, 1920), 1f);
+            layout.ApplyLayout(new Rect(0, 0, 1080, height), new Vector2Int(1080, 1920), 1f);
 
             // 8.4 cells of 120 u: float rounding can give 1008.0001.
             Assert.That(layout.TopBar.sizeDelta.x, Is.EqualTo(1008f).Within(0.001f));
-            Assert.That(layout.TopBar.sizeDelta.y, Is.EqualTo(112f));
-            AssertRow(340f);
+            Assert.That(layout.TopBar.sizeDelta.y, Is.EqualTo(HudTierLayout.Metrics(expectedTier).HudHeight));
+            AssertRoots(expectedTier);
+            AssertRow(340f, expectedTier);
         }
 
         [TestCase("menuButton", true, TestName = "MissingMenu")]
@@ -160,7 +173,7 @@ namespace Match3.Presentation.Tests
             broken.SetActive(false);
             broken.transform.SetParent(canvasObject.transform, false);
             var brokenLayout = broken.AddComponent<SafeAreaLayout>();
-            foreach (string name in new[] { "topBar", "compactContent", "bottomControls", "menuButton", "restartButton" })
+            foreach (string name in new[] { "topBar", "compactRoot", "compactContent", "regularRoot", "bottomControls", "menuButton", "restartButton" })
             {
                 Copy(name, brokenLayout);
             }
@@ -177,17 +190,18 @@ namespace Match3.Presentation.Tests
         }
 
         // Menu sits on the row's left edge and Restart on its right edge; the tier's gap is what is left between.
-        private void AssertRow(float buttonWidth)
+        private void AssertRow(float buttonWidth, HudTier tier = HudTier.Compact)
         {
             var controls = layout.BottomControls;
             var menu = (RectTransform)controls.Find("MenuButton");
             var restart = (RectTransform)controls.Find("RestartButton");
-            float gap = HudTierLayout.Compact.ButtonGap;
+            HudTierMetrics metrics = HudTierLayout.Metrics(tier);
+            float gap = metrics.ButtonGap;
 
-            Assert.That(controls.sizeDelta, Is.EqualTo(new Vector2(2f * buttonWidth + gap, 112f)));
-            Assert.That(controls.anchoredPosition, Is.EqualTo(new Vector2(0f, 48f)));
-            Assert.That(menu.sizeDelta, Is.EqualTo(new Vector2(buttonWidth, 112f)));
-            Assert.That(restart.sizeDelta, Is.EqualTo(new Vector2(buttonWidth, 112f)));
+            Assert.That(controls.sizeDelta, Is.EqualTo(new Vector2(2f * buttonWidth + gap, metrics.ButtonHeight)));
+            Assert.That(controls.anchoredPosition, Is.EqualTo(new Vector2(0f, metrics.BottomOffset)));
+            Assert.That(menu.sizeDelta, Is.EqualTo(new Vector2(buttonWidth, metrics.ButtonHeight)));
+            Assert.That(restart.sizeDelta, Is.EqualTo(new Vector2(buttonWidth, metrics.ButtonHeight)));
 
             Rect row = controls.rect;
             Rect left = LocalRect(menu, controls);
@@ -209,7 +223,7 @@ namespace Match3.Presentation.Tests
             var screen = new Vector2Int(1080, 1920);
             var area = new Rect((1080 - width) * .5f, 0, width, height);
             layout.ApplyLayout(area, screen, 1);
-            var content = (RectTransform)layout.TopBar.Find("Content");
+            var content = (RectTransform)layout.TopBar.Find("CompactHud/Content");
             var geometry = HudTierLayout.CompactHud(area.size, layout.SideMargin);
             Assert.That(geometry.Mode, Is.EqualTo(expectedMode));
             Assert.That(content.sizeDelta, Is.EqualTo(new Vector2(geometry.ContentWidth, 112)));
@@ -217,7 +231,7 @@ namespace Match3.Presentation.Tests
             Assert.That(content.rect.width * content.localScale.x, Is.EqualTo(layout.TopBar.rect.width).Within(.001f));
             Assert.That(layout.TopBar.rect.height, Is.EqualTo(112));
 
-            layout.ApplyLayout(new Rect(0, 0, 1080, 1920), screen, 1);
+            layout.ApplyLayout(new Rect(0, 0, 1080, 1440), screen, 1);
             Assert.That(content.localScale, Is.EqualTo(Vector3.one));
             Assert.That(content.rect.width, Is.EqualTo(1008).Within(.001f));
             Assert.That(content.rect.height, Is.EqualTo(112));
@@ -226,16 +240,17 @@ namespace Match3.Presentation.Tests
 
         [TestCase(true)]
         [TestCase(false)]
-        public void Awake_WithoutContentInsideTopBar_Throws(bool missing)
+        public void Awake_WithoutContentDirectlyUnderCompactHud_Throws(bool missing)
         {
             var broken = new GameObject("BrokenContentLayout", typeof(RectTransform));
             broken.SetActive(false);
             broken.transform.SetParent(canvasObject.transform, false);
             var target = broken.AddComponent<SafeAreaLayout>();
-            foreach (string field in new[] { "topBar", "bottomControls", "menuButton", "restartButton" }) Copy(field, target);
+            foreach (string field in new[] { "topBar", "compactRoot", "regularRoot", "bottomControls", "menuButton", "restartButton" })
+                Copy(field, target);
             typeof(SafeAreaLayout).GetField("compactContent", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(target, missing ? null : broken.transform);
-            LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: Assign the Compact HUD content inside TopBar"));
+            LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: Assign the content directly under CompactHud"));
             broken.SetActive(true);
             Object.DestroyImmediate(broken);
         }
@@ -244,6 +259,12 @@ namespace Match3.Presentation.Tests
         {
             FieldInfo info = typeof(SafeAreaLayout).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
             info.SetValue(target, info.GetValue(layout));
+        }
+
+        private void AssertRoots(HudTier tier)
+        {
+            Assert.That(layout.TopBar.Find("CompactHud").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Compact));
+            Assert.That(layout.TopBar.Find("RegularHud").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Regular));
         }
 
         // A child's rect in its parent's local space (no rotation or scale in this fixture).
