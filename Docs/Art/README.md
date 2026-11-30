@@ -1,5 +1,48 @@
 # Art Provenance
 
+## Phase 18 — Tall HUD sprites
+
+The eight sprites in `Assets/Art/Hud/Tall/` come from frame 1a of the approved
+B4-A Final Polish v3 export, `Galaxplode B4-A Final Polish.dc.html` (SHA-256
+`902ea9b617ab336b41e30319582dc05b3da6d24284de3083c450f3b5b0b1e9e6`), and
+`handoff/B4A_Visual_Spec.md` §§1–4 (SHA-256
+`22e6eb72f997b4f6ed9a7620fe4721c42183c775fa1e93ac5177e5f9ae60bc1c`).
+Both sources are in the ignored `Builds/Validation/Phase18Step2/design_final/`.
+Tall will use the existing `Regular/LevelRule.png` and original Prismatic Energy
+gem sprites. The 224 u gem shadow uses a shared ellipse offset 10 u downward,
+with a 16 u blur at 42% black. The fill uses Regular's baked 2 u inset highlight.
+
+Generate with `python Docs/Art/GenerateHudSprites.py --tier tall`. Two independent
+Python 3.12.10 runs produced identical PNGs. The generated Compact and Regular
+files also matched all 14 existing PNGs and their recorded hashes. Use
+`--out DIR` to regenerate outside Unity.
+
+| File | Source and imported pixels | Slice border (left, bottom, right, top), px | Default / Android max | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `HudShell.png` | 200×1400 | 96, 96, 96, 96 | 2048 | `2928d1f78ea9e884f46cb49f7222078fa6f8e5bf5b7251175b3ae08068a31c63` |
+| `HudShellShadow.png` | 536×1736 | 264, 0, 264, 0 | 2048 | `c5610b6ca57d297135c45c7704a0064c42ead1a11f880a85be92b7b7d419e513` |
+| `MissionWell.png` | 136×648 | 64, 64, 64, 64 | 1024 | `fd361cbbd853cb0bb534618757c840924da602d8f922b9cc90d96db47af2fb32` |
+| `StatWell.png` | 136×352 | 64, 64, 64, 64 | 512 | `6787da4b6c3a3abc11d5e65019c8a05e2a67974960c251981ba458a8870cbd7f` |
+| `GoalHalo.png` | 432×432 | 0, 0, 0, 0 | 512 | `702e2125573915a631548b305992c03c0d471adab1404b379788f7c356737623` |
+| `GemShadow.png` | 448×448 | 0, 0, 0, 0 | 512 | `5bafc95e35ec0cf0fcc73daaf8b8101c061d45b21465b4077fd1c020f8bf75f7` |
+| `GoalTrack.png` | 104×72 | 36, 0, 36, 0 | 128 | `8590fa115eae9c624d764a2574b334da311e4513f0b8f9dcbcc565cdaf2170b3` |
+| `GoalFill.png` | 72×64 | 32, 0, 32, 0 | 128 | `efd2cc26def67f0f824b3fa1fef46d56b0c8a44969252eb99eee5b5defca52e1` |
+
+**Import.** Sprite / Single, Full Rect, centered pivot, 200 PPU,
+`NPOTScale.None`, input alpha with Alpha Is Transparency, sRGB, Bilinear,
+Clamp, uncompressed, non-readable, mipmaps off and no fallback physics shape.
+Android overrides each maximum from the table and uses uncompressed RGBA32.
+Crunch is off. The live Android import preserves all eight source sizes and
+slice borders. `TallHudSpriteImportTests` reuses the existing HUD importer
+assertions to verify both the importer and the loaded sprite.
+
+**Preview.** The ignored
+`Builds/Validation/Phase18Step2/step7_1/tall-sprite-preview.png` shows the
+1008 u shell with 60% fill above the 832 u shell with full fill. This is an
+offline sRGB composition using the generated sprites, the Regular gold rules
+and the original blue gem. Unity Linear-space blending, narrow fills and
+runtime slicing are Step 7.4 checks.
+
 ## Phase 18 — Regular HUD sprites
 
 The nine UI sprites in `Assets/Art/Hud/Regular/` come from the approved B4-A Final
@@ -10,7 +53,7 @@ Polish v3 [Phase 18 design record](../Phases/PHASE18_EXECUTION.md). The local
 `22e6eb72f997b4f6ed9a7620fe4721c42183c775fa1e93ac5177e5f9ae60bc1c`.
 The source uses original geometry, gradients and shadows. `GemShadow` is a shared
 soft ellipse with an 8 u downward offset, 12 u blur and 42% black. The fill has
-the baked 2 u inset highlight. The separate glow is deferred to visual review.
+the baked 2 u inset highlight accepted in Step 6.4.
 
 Generate with `python Docs/Art/GenerateHudSprites.py --tier regular`. Use
 `--out DIR` for verification outside Unity. Two independent Python 3.12.10 runs
