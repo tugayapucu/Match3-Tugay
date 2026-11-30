@@ -1,6 +1,6 @@
 """HUD sprites from the approved B4-A Final Polish v3 design; Python standard library only.
 
-Run from any directory: python /path/to/GenerateHudSprites.py [--tier compact|regular] [--out DIR]
+Run from any directory: python /path/to/GenerateHudSprites.py [--tier compact|regular|tall] [--out DIR]
 The default tier is Compact. Each tier writes to its own folder under Assets/Art/Hud by default.
 
 Dimensions are in Canvas units (u) at the 1080-wide reference. Sprites are drawn at 2 pixels per
@@ -10,8 +10,8 @@ so they stay sharp where the Canvas scales up (1440-wide screens draw 1.33 pixel
 Shapes are anti-aliased with 4 x 4 samples per pixel. Colours are mixed like the browser that renders
 the design: premultiplied, in sRGB. Blurs use the three box blurs the CSS filter specification
 describes for a Gaussian. Only additions, multiplications, divisions and square roots are used, so
-the output does not depend on the platform's maths library. The separate progress-fill glows
-are omitted pending visual review.
+the output does not depend on the platform's maths library. Regular and Tall use the same baked
+progress-fill highlight.
 """
 import argparse
 from functools import partial
@@ -66,6 +66,9 @@ REGULAR_WELL_RADIUS = 32
 REGULAR_WELL_WIDTH = 2 * REGULAR_WELL_RADIUS + 4
 REGULAR_BAR_HEIGHT = 24
 REGULAR_BAR_RADIUS = 12
+TALL_SHELL_HEIGHT = 700
+TALL_BAR_HEIGHT = 32
+TALL_BAR_RADIUS = 16
 
 
 def rounded_rect(x0, y0, x1, y1, radius):
@@ -300,17 +303,18 @@ def well(height, opacity, shadow_offset, shadow_blur, shadow_opacity):
     return canvas
 
 
-def gem_shadow():
-    # A shared ellipse under all six gems. Its centre is 8 u below the 140 u icon centre.
-    size, centre = 176, 88
+def gem_shadow(size=176, radius_x=64, radius_y=50, offset=8, blur_radius=12):
+    # One soft ellipse per tier, shared by all six goal gems.
+    centre = size / 2
+
     def ellipse(x, y):
-        dx = (x - centre) / 64
-        dy = (y - centre - 8) / 50
+        dx = (x - centre) / radius_x
+        dy = (y - centre - offset) / radius_y
         return dx * dx + dy * dy <= 1
 
     mask = coverage(size, size, ellipse)
     canvas = Canvas(size, size)
-    canvas.paint(blur(mask, size, size, 12), constant((0, 0, 0, 0.42)))
+    canvas.paint(blur(mask, size, size, blur_radius), constant((0, 0, 0, 0.42)))
     return canvas
 
 
@@ -345,7 +349,20 @@ REGULAR_SPRITES = {
     'GoalFill.png': partial(fill, 28, REGULAR_BAR_HEIGHT, REGULAR_BAR_RADIUS, highlight=True),
 }
 
-TIERS = {'compact': COMPACT_SPRITES, 'regular': REGULAR_SPRITES}
+TALL_SPRITES = {
+    'HudShell.png': partial(shell, REGULAR_SHELL_WIDTH, TALL_SHELL_HEIGHT, REGULAR_SHELL_RADIUS),
+    'HudShellShadow.png': partial(shadow, REGULAR_SHELL_WIDTH, TALL_SHELL_HEIGHT, REGULAR_SHELL_RADIUS,
+                                  offset=28, blur_radius=56, margin=84),
+    'MissionWell.png': partial(well, 324, opacity=0.55, shadow_offset=6, shadow_blur=18, shadow_opacity=0.32),
+    'StatWell.png': partial(well, 176, opacity=0.45, shadow_offset=4, shadow_blur=12, shadow_opacity=0.22),
+    'GoalHalo.png': partial(halo, 216, middle_alpha=0.08),
+    'GemShadow.png': partial(gem_shadow, 224, radius_x=84, radius_y=66, offset=10, blur_radius=16),
+    'GoalTrack.png': partial(track, 52, TALL_BAR_HEIGHT, TALL_BAR_RADIUS, shadow_offset=3, shadow_blur=6),
+    'GoalFill.png': partial(fill, 36, TALL_BAR_HEIGHT, TALL_BAR_RADIUS, highlight=True),
+}
+
+# Tall references Regular's existing LevelRule sprite.
+TIERS = {'compact': COMPACT_SPRITES, 'regular': REGULAR_SPRITES, 'tall': TALL_SPRITES}
 
 
 def main():
