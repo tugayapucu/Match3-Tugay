@@ -30,6 +30,9 @@ namespace Match3.Presentation.Tests
         private string progressKey;
         private List<string> openedUrls;
         private UnityEngine.Events.UnityAction<Scene, LoadSceneMode> sceneLoaded;
+        private float sceneLoadedHudAlpha;
+        private (bool regular, bool compact, float height, float alpha) firstMenuHud;
+        private (bool regular, bool compact, float height, float alpha) firstGameplayHud;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -47,6 +50,8 @@ namespace Match3.Presentation.Tests
                     .SelectMany(root => root.GetComponentsInChildren<GameFlowController>(true)).Single();
                 flow.Initialize(new ProgressionStore(Read<LevelCatalog>(flow, "catalog").Count, progressKey),
                     url => openedUrls.Add(url));
+                // Check visibility before the first frame, even if the Canvas scale is still settling.
+                sceneLoadedHudAlpha = Read<LevelHudView>(flow, "hud").GetComponent<CanvasGroup>().alpha;
             };
             SceneManager.sceneLoaded += sceneLoaded;
             yield return SceneManager.LoadSceneAsync("SampleScene", LoadSceneMode.Additive);
@@ -63,7 +68,11 @@ namespace Match3.Presentation.Tests
             Assert.That(controller.enabled, Is.False);
             Assert.That(hud.GetComponentInParent<SafeAreaLayout>().TopBar.gameObject.activeInHierarchy, Is.True,
                 "Hidden flow HUD must retain active layout objects for camera framing.");
+            // Let the Menu render through the normal Canvas and SafeArea update before starting Play.
+            yield return null;
+            firstMenuHud = CheckpointHud(hud);
             Assert.That(flow.Play(), Is.True);
+            firstGameplayHud = CheckpointHud(hud);
             yield return null;
             Physics2D.SyncTransforms();
             Assert.That(bootstrap.LevelProgress.Status, Is.EqualTo(LevelStatus.Playing));
@@ -981,6 +990,21 @@ namespace Match3.Presentation.Tests
             yield break;
         }
 
+        [Test]
+        public void Scene_HudHiddenAtLoad_ShowsTheSelectedTierAtPlay()
+        {
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
+            HudTier tier = HudTierLayout.Select(Screen.safeArea.size / scale, layout.SideMargin, HudTier.Regular);
+            bool regular = tier == HudTier.Regular;
+            float height = HudTierLayout.Metrics(tier).HudHeight;
+            Assert.That(sceneLoadedHudAlpha, Is.Zero, "The HUD should start hidden in Menu.");
+            Assert.That(firstMenuHud, Is.EqualTo((regular, !regular, height, 0f)),
+                "The normal Menu layout pass should select the HUD tier while it remains hidden.");
+            Assert.That(firstGameplayHud, Is.EqualTo((regular, !regular, height, 1f)),
+                "The first visible gameplay HUD should match the selected tier.");
+        }
+
         [UnityTest]
         public IEnumerator Scene_RealGoalMove_UpdatesBothHudViewsAcrossTierSwitches([Values(false, true)] bool startCompact)
         {
@@ -1047,6 +1071,8 @@ namespace Match3.Presentation.Tests
             Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
             AssertStatsMatchSession(compact);
             AssertStatsMatchSession(regular);
+            if (secondTier == HudTier.Regular)
+                AssertRegularReadoutAlignment(regular);
             AssertCameraFitAndPicking();
 
             yield return ApplySafeArea(firstArea);
@@ -1054,6 +1080,8 @@ namespace Match3.Presentation.Tests
             Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
             AssertStatsMatchSession(compact);
             AssertStatsMatchSession(regular);
+            if (firstTier == HudTier.Regular)
+                AssertRegularReadoutAlignment(regular);
             Assert.That((inputCamera.WorldToScreenPoint(Vector3.one) - inputCamera.WorldToScreenPoint(Vector3.zero)).x,
                 Is.EqualTo(pair.x).Within(.01f));
             AssertCameraFitAndPicking();
@@ -1123,6 +1151,39 @@ namespace Match3.Presentation.Tests
         {
             Assert.That(compact.gameObject.activeSelf, Is.EqualTo(tier == HudTier.Compact));
             Assert.That(regular.gameObject.activeSelf, Is.EqualTo(tier == HudTier.Regular));
+        }
+
+        private static (bool regular, bool compact, float height, float alpha) CheckpointHud(LevelHudView view)
+        {
+            var topBar = view.GetComponentInParent<SafeAreaLayout>().TopBar;
+            return (Read<HudStatsView>(view, "regularStats").gameObject.activeSelf,
+                Read<HudStatsView>(view, "stats").gameObject.activeSelf, topBar.rect.height,
+                view.GetComponent<CanvasGroup>().alpha);
+        }
+
+        private static void AssertRegularReadoutAlignment(HudStatsView stats)
+        {
+            // ApplySafeArea has yielded two real frames. Inspect the layout Unity built for rendering.
+            var level = Read<TMPro.TMP_Text>(stats, "levelNumberText").rectTransform;
+            var levelTotal = Read<TMPro.TMP_Text>(stats, "levelTotalText").rectTransform;
+            var readout = (RectTransform)level.parent;
+            var levelRow = (RectTransform)readout.parent;
+            var levelLabel = (RectTransform)readout.Find("Label");
+            var collect = Read<TMPro.TMP_Text>(stats, "goalColorText").rectTransform;
+            var count = Read<TMPro.TMP_Text>(stats, "goalCountText").rectTransform;
+            var total = Read<TMPro.TMP_Text>(stats, "goalTotalText").rectTransform;
+            var remaining = Read<TMPro.TMP_Text>(stats, "goalRemainingText").rectTransform;
+            var countRow = (RectTransform)count.parent;
+            float scale = stats.GetComponentInParent<Canvas>().scaleFactor;
+            float CanvasUnits(float pixels) => pixels / scale;
+            const float tolerance = .01f;
+            Assert.That(CanvasUnits(ScreenRect(readout).center.x - ScreenRect(levelRow).center.x), Is.Zero.Within(tolerance));
+            Assert.That(CanvasUnits(ScreenRect(level).xMin - ScreenRect(levelLabel).xMax), Is.EqualTo(14f).Within(tolerance));
+            Assert.That(CanvasUnits(ScreenRect(levelTotal).xMin - ScreenRect(level).xMax), Is.EqualTo(10f).Within(tolerance));
+            Assert.That(CanvasUnits(ScreenRect(count).xMin - ScreenRect(collect).xMin), Is.Zero.Within(tolerance));
+            Assert.That(CanvasUnits(ScreenRect(total).xMin - ScreenRect(count).xMax), Is.EqualTo(10f).Within(tolerance));
+            Assert.That(CanvasUnits(ScreenRect(remaining).xMax - ScreenRect(countRow).xMax), Is.Zero.Within(tolerance));
+            Assert.That(CanvasUnits(ScreenRect(remaining).xMin - ScreenRect(total).xMax), Is.GreaterThanOrEqualTo(12f - tolerance));
         }
 
         private IEnumerator ApplySafeArea(Rect units)
