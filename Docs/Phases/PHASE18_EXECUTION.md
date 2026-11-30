@@ -568,6 +568,95 @@ at Android/1080×1920 with Run In Background off.
 880 u of safe width, they measure 808 u and 803.12 u. Assess the slight difference
 when the board panel is implemented.
 
+## 18.2 Step 6.4 result — Regular HUD final validation (2026-11-29)
+
+**Status.** Claude completed the independent validation and targeted review.
+The human accepted the Regular HUD visuals and closed Step 6.4 on November 30.
+
+**Test coverage.** `Scene_HudHiddenAtLoad_ShowsTheSelectedTierAtPlay` derives the
+expected tier and height from the current SafeArea, Canvas scale, the selector
+capped at Regular and the tier metrics. It checks that the HUD starts hidden,
+then checks the active view and `TopBar` height after a normal Menu layout pass
+and again when Play first shows it. At 720×1280, `SafeAreaLayout.OnEnable` can
+select Compact before the CanvasScaler has applied the actual scale. Its normal
+`Update` detects the corrected scale and selects Regular while Menu still
+hides the HUD. The existing startup behavior is retained. At
+1080×1920 and 720×1280, the visible HUD is Regular at 440 u. The
+two existing real goal-producing move cases switch tiers in both directions
+and back. After two normal Unity frames, the Regular readout has a centered level
+group, 14 u after `LEVEL`, 10 u before each total, a goal count aligned with
+`COLLECT`, and a right-aligned remaining count with at least 12 u clearance.
+Distances are converted from screen pixels to Canvas units. The tests inspect
+live geometry without forced Canvas, layout or TMP rebuilds. Both HUDs continue
+to match the same session, and the tests retain the board sizing and input
+picking assertions.
+
+**New captures.** The evidence index, review sheet, 15 full Game view PNGs,
+native crops and measurements are in
+`Builds/Validation/Phase18Step2/step6_4/` (ignored). All renders use Unity's
+Linear color space. Insets were applied only for the three synthetic profiles.
+Fixture-driven states use injected move results and an isolated progression key.
+
+| Game view | SafeArea | Captures |
+|---|---|---|
+| 720×1280, 1080×2160, 1080×2340, 1080×2400, 1440×2960 | Full | Playing at each resolution (5) |
+| 1080×2340 | Synthetic asymmetric `(60,70,940,2170)` | Playing and fixture-driven All Levels Complete (2) |
+| 1080×1920 | Synthetic asymmetric `(120,90,880,1730)` | Partial fill, Confirmation, Lost, Won, All Levels Complete and Menu, all fixture-driven (6) |
+| 1080×1920 | Synthetic threshold `(108,180,864,1504)` | Fixture-driven 1/30 fill with shell shadow on/off (2) |
+
+**Visual and geometry results.** The gem halo is subtle but visible at native
+720×1280, and the thin gold rules and well and shell outlines remain legible.
+Native crops at 792, 808, 868 and 1008 u show consistent rounded corners without
+visible slicing seams. Zero hides the fill. At 792 u, `1/30` draws a 16.8 u fill
+with its two sliced caps compressed into an oval. The 808 u fixture shows
+`12/25` with 249.6 u filled. The accepted undimmed 6.3 `22 / 22` fixture shows
+the full-width fill, and the new Won and All Levels Complete captures corroborate
+completion. The human accepted the baked highlight in all three nonzero states
+and closed the separate progress-fill glow item for Regular.
+
+The matched full 1080×1920 comparison uses the accepted Compact capture reused by
+5.6 and the accepted Regular capture from 6.3. The first cell begins at y=468 in
+Compact and y=608 in Regular, and the first gem pixel on the same sample column
+moves down exactly 140 px. The Regular shell ends 144 u above the first cell.
+The minimum eligible Regular profile has 93.66 px cells and a 41.37 u gap. The
+Play Mode shadow on/off comparison there measured 0.51% lower mean RGB intensity
+across 41,860 sampled gem pixels, with a maximum reduction of 4.23%. The first
+row remains readable. The captured board cell sizes agree with the Compact
+geometry. Tall-screen Regular layouts retain larger gaps until Step 7. Take the
+868/864.59 u and 808/803.12 u asymmetric shell and panel comparisons above into
+the board-panel review.
+
+**Modal and Menu results.** The two asymmetric profiles show full-screen
+dimming, including all four strips outside the SafeArea. The matched sample
+ratios are about 0.667 outside the SafeArea, 0.639 over the shell and 0.662 over
+its shadow relative to the undimmed frame. Outcome and confirmation cards sit
+above their dimmers. The top UI raycast hit at each button is on that button and
+the card and controls stay inside the SafeArea. The post-completion Menu shows
+`Play Again` with no HUD, shadow or dimmer visible.
+
+**Test runs and cleanup.** The first focused PlayMode run was interrupted after
+the Unity test-runner connection dropped. The Test Framework logged a
+`NullReferenceException` in `PlayModeRunTask.cs:52`. Its evidence is retained and
+the underlying cause remains undetermined. The recorded Input System
+`KEYS`/`TSCR` error did not recur. Focused PlayMode **88/88 passed** on rerun. The
+full suites matched the original baseline of **790 EditMode passes** and
+**449 PlayMode passes, 3 expected timing skips, 0 failed**. The recurrence is
+also recorded in the WatchList. `ShellShadow` was restored in Play Mode and
+the visual fixture key and temporary presets were removed.
+
+**Targeted review follow-up.** The first 720×1280 startup check exposed the
+pre-layout Compact selection described above. After aligning the test with
+the normal Menu layout pass, the dedicated startup test and both real-move
+cases passed at 720×1280 and 1080×1920 (**3/3 at each size**).
+The renamed startup test passed on its own at 1080×1920 (**1/1**).
+At Android/1080×1920 the corrected full suites passed with **790 EditMode** and
+**450 PlayMode** passes, **3 expected timing skips**, and **0 failures**. Neither
+the runner interruption nor the Input System error recurred in these reruns.
+The results and Editor readback are in `step6_4/targeted-review/`. The temporary
+720×1280 preset was removed. Unity is idle with a clean SampleScene,
+Android/1080×1920 and Run In Background off. Normal Editor progression read
+back unchanged.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
