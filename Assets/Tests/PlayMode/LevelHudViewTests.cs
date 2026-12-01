@@ -289,6 +289,7 @@ namespace Match3.Presentation.Tests
 
         [TestCase("stats")]
         [TestCase("regularStats")]
+        [TestCase("tallStats")]
         [TestCase("orangeGoalSprite")]
         [TestCase("outcomePanel")]
         [TestCase("outcomeTitleText")]
@@ -323,46 +324,72 @@ namespace Match3.Presentation.Tests
             Assert.Throws<InvalidOperationException>(() => hud.View.Initialize(() => { }, () => { }, () => { }));
         }
 
-        [TestCase("goalColorText", true)]
-        [TestCase("goalRemainingText", true)]
-        [TestCase("goalColorText", false)]
-        [TestCase("goalRemainingText", false)]
-        public void Initialize_RejectsWrongGoalDetailBindings(string name, bool regular)
+        [TestCase("goalColorText", HudTier.Compact)]
+        [TestCase("goalRemainingText", HudTier.Compact)]
+        [TestCase("goalColorText", HudTier.Regular)]
+        [TestCase("goalRemainingText", HudTier.Regular)]
+        [TestCase("goalColorText", HudTier.Tall)]
+        [TestCase("goalRemainingText", HudTier.Tall)]
+        public void Initialize_RejectsWrongGoalDetailBindings(string name, HudTier tier)
         {
             var field = typeof(HudStatsView).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-            field.SetValue(regular ? hud.RegularStats : hud.Stats, regular ? null : field.GetValue(hud.RegularStats));
+            var stats = tier == HudTier.Tall ? hud.TallStats : tier == HudTier.Regular ? hud.RegularStats : hud.Stats;
+            field.SetValue(stats, tier == HudTier.Compact ? field.GetValue(hud.RegularStats) : null);
             Assert.Throws<InvalidOperationException>(() => hud.View.Initialize(() => { }, () => { }, () => { }));
+        }
+
+        [TestCase("regularStats", "stats")]
+        [TestCase("tallStats", "stats")]
+        [TestCase("tallStats", "regularStats")]
+        public void Initialize_RejectsDuplicateStatsViews(string target, string source)
+        {
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(LevelHudView).GetField(target, flags).SetValue(hud.View,
+                typeof(LevelHudView).GetField(source, flags).GetValue(hud.View));
+            Assert.Throws<InvalidOperationException>(hud.View.ValidateConfiguration);
         }
 
         [TestCase("MovesRemaining", -1)]
         [TestCase("Score", -1)]
         [TestCase("GoalProgress", -1)]
         [TestCase("GoalTarget", 0)]
-        public void Show_RejectedFormatting_LeavesBothViewsUnchanged(string property, int value)
+        public void Show_RejectedFormatting_LeavesAllViewsUnchanged(string property, int value)
         {
-            EstablishBothViews();
-            object[] before = SnapshotBothViews();
+            EstablishViews();
+            object[] before = SnapshotViews();
             var invalid = new LevelProgress(7, TileType.Blue, 9, 50);
             typeof(LevelProgress).GetField("<" + property + ">k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(invalid, value);
             Assert.Throws<ArgumentOutOfRangeException>(() => hud.View.Show(invalid));
-            Assert.That(SnapshotBothViews(), Is.EqualTo(before));
+            Assert.That(SnapshotViews(), Is.EqualTo(before));
         }
 
         [Test]
-        public void MissingSpriteAndInvalidLevel_LeaveBothViewsUnchanged()
+        public void MissingSpriteAndInvalidLevel_LeaveAllViewsUnchanged()
         {
-            EstablishBothViews();
-            object[] before = SnapshotBothViews();
+            EstablishViews();
+            object[] before = SnapshotViews();
             typeof(LevelHudView).GetField("blueGoalSprite", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(hud.View, null);
             Assert.Throws<InvalidOperationException>(() => hud.View.Show(new LevelProgress(7, TileType.Blue, 9, 50)));
-            Assert.That(SnapshotBothViews(), Is.EqualTo(before));
+            Assert.That(SnapshotViews(), Is.EqualTo(before));
             Assert.Throws<ArgumentOutOfRangeException>(() => hud.View.SetLevel(7, 6));
-            Assert.That(SnapshotBothViews(), Is.EqualTo(before));
+            Assert.That(SnapshotViews(), Is.EqualTo(before));
         }
 
-        private void EstablishBothViews()
+        [Test]
+        public void Show_InvalidStatus_LeavesAllViewsUnchanged()
+        {
+            EstablishViews();
+            object[] before = SnapshotViews();
+            var invalid = new LevelProgress(7, TileType.Blue, 9, 50);
+            typeof(LevelProgress).GetField("<Status>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(invalid, (LevelStatus)99);
+            Assert.Throws<ArgumentOutOfRangeException>(() => hud.View.Show(invalid));
+            Assert.That(SnapshotViews(), Is.EqualTo(before));
+        }
+
+        private void EstablishViews()
         {
             var original = new LevelProgress(20, TileType.Red, 25, 100);
             original.ApplyValidMove(new ResolutionResult(new[] { TileType.Red }));
@@ -370,10 +397,10 @@ namespace Match3.Presentation.Tests
             hud.View.Show(original);
         }
 
-        private object[] SnapshotBothViews()
+        private object[] SnapshotViews()
         {
             var snapshot = new System.Collections.Generic.List<object>();
-            foreach (var stats in new[] { hud.Stats, hud.RegularStats })
+            foreach (var stats in new[] { hud.Stats, hud.RegularStats, hud.TallStats })
             {
                 foreach (var text in stats.GetComponentsInChildren<TMPro.TMP_Text>(true))
                     snapshot.Add(text.text);

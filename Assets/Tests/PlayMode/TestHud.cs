@@ -15,6 +15,7 @@ namespace Match3.Presentation.Tests
         public LevelHudView View;
         public HudStatsView Stats;
         public HudStatsView RegularStats;
+        public HudStatsView TallStats;
         public TMP_Text Moves;
         public TMP_Text Score;
         public TMP_Text GoalCount;
@@ -77,6 +78,9 @@ namespace Match3.Presentation.Tests
             hud.RegularStats = regular.GetComponent<HudStatsView>();
             SetStats(hud.RegularStats, "goalColorText", AddText(regular, "GoalColor"));
             SetStats(hud.RegularStats, "goalRemainingText", AddText(regular, "GoalRemaining"));
+            var tall = Object.Instantiate(regular, hud.Root.transform);
+            tall.name = "TallStats";
+            hud.TallStats = tall.GetComponent<HudStatsView>();
             hud.OutcomePanel = new GameObject("OutcomePanel");
             hud.OutcomePanel.transform.SetParent(hud.Root.transform);
             hud.OutcomeTitle = AddText(hud.OutcomePanel, "OutcomeTitle");
@@ -93,6 +97,7 @@ namespace Match3.Presentation.Tests
             hud.View = hud.Root.AddComponent<LevelHudView>();
             Set(hud.View, "stats", hud.Stats);
             Set(hud.View, "regularStats", hud.RegularStats);
+            Set(hud.View, "tallStats", hud.TallStats);
             Set(hud.View, "restartButton", hud.Restart);
             Set(hud.View, "gameplayMenuButton", hud.GameplayMenu);
             Set(hud.View, "outcomePanel", hud.OutcomePanel);

@@ -13,17 +13,6 @@ namespace Match3.Presentation.Tests
         private const float TodayTopBarBottom = 24f + 96f;
         private const float TodayControlsTop = 48f + 128f;
 
-        [TestCase(863.9f, 2340f, HudTier.Compact)]
-        [TestCase(864f, 1503.9f, HudTier.Compact)]
-        [TestCase(864f, 1504f, HudTier.Regular)]
-        [TestCase(864f, 1820f, HudTier.Regular)]
-        [TestCase(1080f, 2340f, HudTier.Regular)]
-        public void RegularCap_StillChecksRegularEligibility(float width, float height, HudTier expected)
-        {
-            Assert.That(HudTierLayout.Select(new Vector2(width, height), BoardMargin, HudTier.Regular),
-                Is.EqualTo(expected));
-        }
-
         [TestCase(1080f, 2340f, HudTier.Tall, 120f, TestName = "S23_1080x2340")]
         [TestCase(1080f, 2400f, HudTier.Tall, 120f, TestName = "Tall_1080x2400")]
         [TestCase(1080f, 2220f, HudTier.Tall, 120f, TestName = "Screen1440x2960")]
@@ -163,9 +152,6 @@ namespace Match3.Presentation.Tests
                 {
                     var safe = new Vector2(width, height);
                     HudTierMetrics metrics = HudTierLayout.Metrics(HudTierLayout.Select(safe, BoardMargin));
-                    HudTier capped = HudTierLayout.Select(safe, BoardMargin, HudTier.Regular);
-                    Assert.That(capped, Is.EqualTo(metrics.Tier == HudTier.Compact ? HudTier.Compact : HudTier.Regular),
-                        $"Regular-capped selection for {width}x{height}");
                     float today = TodayCell(safe);
                     float now = TierCell(safe, metrics);
                     if (float.IsNaN(today))
@@ -176,8 +162,6 @@ namespace Match3.Presentation.Tests
                     else
                     {
                         Assert.That(now, Is.EqualTo(today).Within(0.0001f), $"{width}x{height} as {metrics.Tier}");
-                        Assert.That(TierCell(safe, HudTierLayout.Metrics(capped)),
-                            Is.EqualTo(today).Within(0.0001f), $"{width}x{height} capped at Regular");
                     }
                 }
             }

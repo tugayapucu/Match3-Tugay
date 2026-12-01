@@ -31,8 +31,8 @@ namespace Match3.Presentation.Tests
         private List<string> openedUrls;
         private UnityEngine.Events.UnityAction<Scene, LoadSceneMode> sceneLoaded;
         private float sceneLoadedHudAlpha;
-        private (bool regular, bool compact, float height, float alpha) firstMenuHud;
-        private (bool regular, bool compact, float height, float alpha) firstGameplayHud;
+        private (bool regular, bool compact, bool tall, float height, float alpha) firstMenuHud;
+        private (bool regular, bool compact, bool tall, float height, float alpha) firstGameplayHud;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -384,7 +384,7 @@ namespace Match3.Presentation.Tests
             inputCamera.transform.position = new Vector3(12f, 13f, previousPosition.z);
             Rect recoveryArea = recoverCompact ? new Rect(0, 0, Screen.width, 1440f * scale) : Screen.safeArea;
             layout.ApplyLayout(recoveryArea, screenSize, scale);
-            HudTier tier = HudTierLayout.Select(recoveryArea.size / scale, layout.SideMargin, HudTier.Regular);
+            HudTier tier = HudTierLayout.Select(recoveryArea.size / scale, layout.SideMargin);
             Assert.That(layout.TopBar.rect.height, Is.EqualTo(HudTierLayout.Metrics(tier).HudHeight));
             if (recoverCompact)
             {
@@ -458,7 +458,7 @@ namespace Match3.Presentation.Tests
             Assert.That(left.xMin, Is.EqualTo(row.xMin).Within(0.1f));
             Assert.That(right.xMax, Is.EqualTo(row.xMax).Within(0.1f));
             HudTier tier = compact ? HudTier.Compact
-                : HudTierLayout.Select(Screen.safeArea.size / scale, layout.SideMargin, HudTier.Regular);
+                : HudTierLayout.Select(Screen.safeArea.size / scale, layout.SideMargin);
             Assert.That((right.xMin - left.xMax) / scale, Is.EqualTo(HudTierLayout.Metrics(tier).ButtonGap).Within(0.1f));
 
             foreach (RectTransform button in new[] { menu, restart })
@@ -995,27 +995,99 @@ namespace Match3.Presentation.Tests
         {
             var layout = hud.GetComponentInParent<SafeAreaLayout>();
             float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
-            HudTier tier = HudTierLayout.Select(Screen.safeArea.size / scale, layout.SideMargin, HudTier.Regular);
+            HudTier tier = HudTierLayout.Select(Screen.safeArea.size / scale, layout.SideMargin);
             bool regular = tier == HudTier.Regular;
             float height = HudTierLayout.Metrics(tier).HudHeight;
             Assert.That(sceneLoadedHudAlpha, Is.Zero, "The HUD should start hidden in Menu.");
-            Assert.That(firstMenuHud, Is.EqualTo((regular, !regular, height, 0f)),
+            Assert.That(firstMenuHud, Is.EqualTo((regular, tier == HudTier.Compact, tier == HudTier.Tall, height, 0f)),
                 "The normal Menu layout pass should select the HUD tier while it remains hidden.");
-            Assert.That(firstGameplayHud, Is.EqualTo((regular, !regular, height, 1f)),
+            Assert.That(firstGameplayHud, Is.EqualTo((regular, tier == HudTier.Compact, tier == HudTier.Tall, height, 1f)),
                 "The first visible gameplay HUD should match the selected tier.");
         }
 
         [UnityTest]
-        public IEnumerator Scene_RealGoalMove_UpdatesBothHudViewsAcrossTierSwitches([Values(false, true)] bool startCompact)
+        public IEnumerator Scene_RealGoalMove_UpdatesAllHudViewsAcrossTierSwitches([Values(false, true)] bool startCompact)
         {
             var firstTier = startCompact ? HudTier.Compact : HudTier.Regular;
             var secondTier = startCompact ? HudTier.Regular : HudTier.Compact;
             var firstArea = new Rect(0, 0, 1080, startCompact ? 1440 : 1920);
             var secondArea = new Rect(0, 0, 1080, startCompact ? 1920 : 1440);
             yield return ApplySafeArea(firstArea);
-            var compact = Read<HudStatsView>(hud, "stats");
             var regular = Read<HudStatsView>(hud, "regularStats");
-            AssertActiveStats(compact, regular, firstTier);
+            AssertActiveStats(firstTier);
+            var progress = bootstrap.LevelProgress;
+            AssertAllStatsMatchSession();
+            float cellSize = BoardCellPixels();
+            yield return MakeGoalProducingTouchMove();
+            AssertAllStatsMatchSession();
+            yield return ApplySafeArea(secondArea);
+            AssertActiveStats(secondTier);
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
+            AssertAllStatsMatchSession();
+            if (secondTier == HudTier.Regular)
+                AssertRegularReadoutAlignment(regular);
+            AssertCameraFitAndPicking();
+
+            yield return ApplySafeArea(firstArea);
+            AssertActiveStats(firstTier);
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
+            AssertAllStatsMatchSession();
+            if (firstTier == HudTier.Regular)
+                AssertRegularReadoutAlignment(regular);
+            Assert.That(BoardCellPixels(), Is.EqualTo(cellSize).Within(.01f));
+            AssertCameraFitAndPicking();
+        }
+
+        [UnityTest]
+        public IEnumerator Scene_RealGoalMove_KeepsAllViewsAndCellSizeAcrossThreeTiers()
+        {
+            var tallArea = new Rect(88, 30, 904, 1860);
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(flow.Confirm(), Is.True);
+            yield return ApplySafeArea(tallArea);
+            AssertActiveStats(HudTier.Tall);
+            Assert.That(hud.GetComponent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(flow.Play(), Is.True);
+            AssertActiveStats(HudTier.Tall);
+            Assert.That(hud.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1));
+            yield return null;
+            AssertAllStatsMatchSession();
+            float cellSize = BoardCellPixels();
+            float scale = hud.GetComponentInParent<Canvas>().scaleFactor;
+            Assert.That(cellSize / scale, Is.EqualTo(808f / BoardCameraFraming.BoardEnvelopeSize).Within(.01f));
+            var session = bootstrap.LevelProgress;
+            int progression = flow.Progression;
+            yield return MakeGoalProducingTouchMove();
+            AssertAllStatsMatchSession();
+            AssertTierGeometry(HudTier.Tall);
+            AssertCameraFitAndPicking();
+            AssertPickingAtCentreAndOuterEdges();
+
+            foreach (var (tier, area) in new[]
+            {
+                (HudTier.Regular, new Rect(88, 160, 904, 1600)),
+                (HudTier.Compact, new Rect(88, 210, 904, 1500)),
+                (HudTier.Tall, tallArea),
+            })
+            {
+                yield return ApplySafeArea(area);
+                AssertActiveStats(tier);
+                Assert.That(bootstrap.LevelProgress, Is.SameAs(session));
+                Assert.That(flow.Progression, Is.EqualTo(progression));
+                AssertAllStatsMatchSession();
+                Assert.That(BoardCellPixels(), Is.EqualTo(cellSize).Within(.01f));
+                AssertTierGeometry(tier);
+                AssertCameraFitAndPicking();
+                AssertPickingAtCentreAndOuterEdges();
+                if (tier == HudTier.Regular)
+                    AssertRegularReadoutAlignment(Read<HudStatsView>(hud, "regularStats"));
+                if (tier == HudTier.Tall)
+                    AssertTallReadoutAlignment();
+            }
+        }
+
+        private IEnumerator MakeGoalProducingTouchMove()
+        {
             var progress = bootstrap.LevelProgress;
             var board = Read<Board>(bootstrap, "board");
             var scratch = new Board(board.Width, board.Height);
@@ -1036,10 +1108,6 @@ namespace Match3.Presentation.Tests
             int scoreBefore = progress.Score;
             int goalBefore = progress.GoalProgress;
             Assert.That(goalBefore, Is.Zero);
-            AssertStatsMatchSession(compact);
-            AssertStatsMatchSession(regular);
-            Vector2 pair = inputCamera.WorldToScreenPoint(Vector3.one) - inputCamera.WorldToScreenPoint(Vector3.zero);
-
             Vector2 firstPoint = inputCamera.WorldToScreenPoint(boardView.GetTileView(goalMove.first).transform.position);
             Vector2 secondPoint = inputCamera.WorldToScreenPoint(boardView.GetTileView(goalMove.second).transform.position);
             QueuePress(1, firstPoint);
@@ -1064,27 +1132,35 @@ namespace Match3.Presentation.Tests
             Assert.That(progress.MovesRemaining, Is.EqualTo(movesBefore - 1));
             Assert.That(progress.Score, Is.GreaterThan(scoreBefore));
             Assert.That(progress.GoalProgress, Is.GreaterThan(goalBefore));
-            AssertStatsMatchSession(regular);
-            AssertStatsMatchSession(compact);
-            yield return ApplySafeArea(secondArea);
-            AssertActiveStats(compact, regular, secondTier);
-            Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
-            AssertStatsMatchSession(compact);
-            AssertStatsMatchSession(regular);
-            if (secondTier == HudTier.Regular)
-                AssertRegularReadoutAlignment(regular);
-            AssertCameraFitAndPicking();
+        }
 
-            yield return ApplySafeArea(firstArea);
-            AssertActiveStats(compact, regular, firstTier);
-            Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
-            AssertStatsMatchSession(compact);
-            AssertStatsMatchSession(regular);
-            if (firstTier == HudTier.Regular)
-                AssertRegularReadoutAlignment(regular);
-            Assert.That((inputCamera.WorldToScreenPoint(Vector3.one) - inputCamera.WorldToScreenPoint(Vector3.zero)).x,
-                Is.EqualTo(pair.x).Within(.01f));
-            AssertCameraFitAndPicking();
+        private float BoardCellPixels() =>
+            inputCamera.WorldToScreenPoint(Vector3.right).x - inputCamera.WorldToScreenPoint(Vector3.zero).x;
+
+        private void AssertTierGeometry(HudTier tier)
+        {
+            var geometry = HudTierLayout.Metrics(tier);
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            Assert.That(layout.TopBar.rect.height, Is.EqualTo(geometry.HudHeight));
+            Assert.That(layout.BottomControls.rect.size,
+                Is.EqualTo(new Vector2(geometry.ControlsWidth, geometry.ButtonHeight)));
+            Assert.That(layout.BottomControls.anchoredPosition.y, Is.EqualTo(geometry.BottomOffset));
+        }
+
+        private void AssertPickingAtCentreAndOuterEdges()
+        {
+            foreach (var (cell, direction) in new[]
+            {
+                (new GridPosition(3, 3), Vector2.zero),
+                (new GridPosition(0, 0), -Vector2.one),
+                (new GridPosition(7, 7), Vector2.one),
+            })
+            {
+                var collider = boardView.GetTileView(cell).GetComponent<Collider2D>();
+                Vector2 edge = (Vector2)collider.bounds.center + Vector2.Scale(collider.bounds.extents, direction) * .8f;
+                Vector2 screen = inputCamera.WorldToScreenPoint(edge);
+                Assert.That(Physics2D.GetRayIntersection(inputCamera.ScreenPointToRay(screen)).collider, Is.SameAs(collider));
+            }
         }
 
         [UnityTest]
@@ -1095,17 +1171,22 @@ namespace Match3.Presentation.Tests
             var confirmation = Read<ConfirmationView>(flow, "confirmation");
             var confirm = Read<Button>(confirmation, "confirmButton");
             AssertFirstRaycastHits(confirm);
+            yield return ApplySafeArea(new Rect(88, 30, 904, 1860));
+            AssertActiveStats(HudTier.Tall);
+            AssertFirstRaycastHits(confirm);
             Assert.That(flow.Confirm(), Is.True);
             ReportMove(new ResolutionResult(Enumerable.Repeat(bootstrap.LevelProgress.GoalTileType, bootstrap.LevelProgress.GoalTarget)));
             yield return ApplySafeArea(new Rect(0, 0, 1080, 1920));
             Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
             var outcome = Read<Button>(hud, "playAgainButton");
             AssertFirstRaycastHits(outcome);
+            yield return ApplySafeArea(new Rect(88, 30, 904, 1860));
+            AssertActiveStats(HudTier.Tall);
+            AssertFirstRaycastHits(outcome);
             Assert.That(flow.Progression, Is.EqualTo(1));
             Assert.That(flow.Next(), Is.True);
             Assert.That(flow.CurrentLevelIndex, Is.EqualTo(1));
-            AssertStatsMatchSession(Read<HudStatsView>(hud, "stats"));
-            AssertStatsMatchSession(Read<HudStatsView>(hud, "regularStats"));
+            AssertAllStatsMatchSession();
             Assert.That(flow.ReturnToMenu(), Is.True);
             Assert.That(flow.Confirm(), Is.True);
             yield return null;
@@ -1147,17 +1228,45 @@ namespace Match3.Presentation.Tests
             }
         }
 
-        private static void AssertActiveStats(HudStatsView compact, HudStatsView regular, HudTier tier)
+        private void AssertAllStatsMatchSession()
         {
-            Assert.That(compact.gameObject.activeSelf, Is.EqualTo(tier == HudTier.Compact));
-            Assert.That(regular.gameObject.activeSelf, Is.EqualTo(tier == HudTier.Regular));
+            AssertStatsMatchSession(Read<HudStatsView>(hud, "stats"));
+            AssertStatsMatchSession(Read<HudStatsView>(hud, "regularStats"));
+            AssertStatsMatchSession(Read<HudStatsView>(hud, "tallStats"));
         }
 
-        private static (bool regular, bool compact, float height, float alpha) CheckpointHud(LevelHudView view)
+        private void AssertActiveStats(HudTier tier)
+        {
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            Assert.That(Read<HudStatsView>(hud, "stats").transform, Is.SameAs(Read<RectTransform>(layout, "compactRoot")));
+            Assert.That(Read<HudStatsView>(hud, "regularStats").transform, Is.SameAs(Read<RectTransform>(layout, "regularRoot")));
+            Assert.That(Read<HudStatsView>(hud, "tallStats").transform, Is.SameAs(Read<RectTransform>(layout, "tallRoot")));
+            Assert.That(Read<HudStatsView>(hud, "stats").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Compact));
+            Assert.That(Read<HudStatsView>(hud, "regularStats").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Regular));
+            Assert.That(Read<HudStatsView>(hud, "tallStats").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Tall));
+        }
+
+        private void AssertTallReadoutAlignment()
+        {
+            var stats = Read<HudStatsView>(hud, "tallStats");
+            float scale = stats.GetComponentInParent<Canvas>().scaleFactor;
+            var level = Read<TMPro.TMP_Text>(stats, "levelNumberText").rectTransform;
+            var readout = (RectTransform)level.parent;
+            var row = (RectTransform)readout.parent;
+            var count = Read<TMPro.TMP_Text>(stats, "goalCountText").rectTransform;
+            var total = Read<TMPro.TMP_Text>(stats, "goalTotalText").rectTransform;
+            var collect = Read<TMPro.TMP_Text>(stats, "goalColorText").rectTransform;
+            Assert.That(ScreenRect(readout).center.x, Is.EqualTo(ScreenRect(row).center.x).Within(.01f));
+            Assert.That((ScreenRect(total).xMin - ScreenRect(count).xMax) / scale, Is.EqualTo(16f).Within(.01f));
+            Assert.That(ScreenRect(count).xMin, Is.EqualTo(ScreenRect(collect).xMin).Within(.01f));
+        }
+
+        private static (bool regular, bool compact, bool tall, float height, float alpha) CheckpointHud(LevelHudView view)
         {
             var topBar = view.GetComponentInParent<SafeAreaLayout>().TopBar;
             return (Read<HudStatsView>(view, "regularStats").gameObject.activeSelf,
-                Read<HudStatsView>(view, "stats").gameObject.activeSelf, topBar.rect.height,
+                Read<HudStatsView>(view, "stats").gameObject.activeSelf,
+                Read<HudStatsView>(view, "tallStats").gameObject.activeSelf, topBar.rect.height,
                 view.GetComponent<CanvasGroup>().alpha);
         }
 

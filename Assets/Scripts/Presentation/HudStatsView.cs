@@ -31,7 +31,7 @@ namespace Match3.Presentation
 
             if ((goalColorText != null) != requireGoalDetails || (goalRemainingText != null) != requireGoalDetails)
             {
-                throw new InvalidOperationException("Assign both goal detail texts for Regular HUD and leave both empty for Compact HUD.");
+                throw new InvalidOperationException("Assign both goal detail texts for Regular and Tall HUDs and leave both empty for Compact HUD.");
             }
         }
 

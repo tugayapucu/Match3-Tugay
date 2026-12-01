@@ -11,6 +11,7 @@ namespace Match3.Presentation
         [SerializeField] private RectTransform compactRoot;
         [SerializeField] private RectTransform compactContent;
         [SerializeField] private RectTransform regularRoot;
+        [SerializeField] private RectTransform tallRoot;
         [SerializeField] private RectTransform bottomControls;
         [SerializeField] private RectTransform menuButton;
         [SerializeField] private RectTransform restartButton;
@@ -41,10 +42,11 @@ namespace Match3.Presentation
                 throw new InvalidOperationException("Assign a Canvas, TopBar and BottomControls to SafeAreaLayout.");
             }
 
-            if (compactRoot == null || regularRoot == null || compactRoot == regularRoot
-                || compactRoot.parent != topBar || regularRoot.parent != topBar)
+            if (compactRoot == null || regularRoot == null || tallRoot == null
+                || compactRoot == regularRoot || compactRoot == tallRoot || regularRoot == tallRoot
+                || compactRoot.parent != topBar || regularRoot.parent != topBar || tallRoot.parent != topBar)
             {
-                throw new InvalidOperationException("Assign distinct Compact and Regular HUD roots under TopBar to SafeAreaLayout.");
+                throw new InvalidOperationException("Assign distinct Compact, Regular and Tall HUD roots under TopBar to SafeAreaLayout.");
             }
 
             if (compactContent == null || compactContent.parent != compactRoot)
@@ -108,7 +110,7 @@ namespace Match3.Presentation
             safeAreaRoot.offsetMax = Vector2.zero;
 
             Vector2 safeSize = safeArea.size / scaleFactor;
-            HudTierMetrics tier = HudTierLayout.Metrics(HudTierLayout.Select(safeSize, sideMargin, HudTier.Regular));
+            HudTierMetrics tier = HudTierLayout.Metrics(HudTierLayout.Select(safeSize, sideMargin));
             bool useCompact = tier.Tier == HudTier.Compact;
             float hudWidth;
             if (useCompact)
@@ -136,16 +138,17 @@ namespace Match3.Presentation
             menuButton.sizeDelta = buttonSize;
             restartButton.sizeDelta = buttonSize;
 
-            if (useCompact)
+            RectTransform selected = tier.Tier switch
             {
-                regularRoot.gameObject.SetActive(false);
-                compactRoot.gameObject.SetActive(true);
-            }
-            else
-            {
-                compactRoot.gameObject.SetActive(false);
-                regularRoot.gameObject.SetActive(true);
-            }
+                HudTier.Compact => compactRoot,
+                HudTier.Regular => regularRoot,
+                HudTier.Tall => tallRoot,
+                _ => throw new InvalidOperationException("The selected HUD tier has no root."),
+            };
+            if (compactRoot != selected) compactRoot.gameObject.SetActive(false);
+            if (regularRoot != selected) regularRoot.gameObject.SetActive(false);
+            if (tallRoot != selected) tallRoot.gameObject.SetActive(false);
+            selected.gameObject.SetActive(true);
 
             lastSafeArea = safeArea;
             lastScreenSize = screenSize;

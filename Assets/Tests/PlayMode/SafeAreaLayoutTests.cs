@@ -27,6 +27,7 @@ namespace Match3.Presentation.Tests
             topBar.sizeDelta = new Vector2(1008f, 112f);
             var compact = CreateRect("CompactHud", topBar);
             var regular = CreateRect("RegularHud", topBar);
+            var tall = CreateRect("TallHud", topBar);
             var content = CreateRect("Content", compact);
             content.sizeDelta = new Vector2(1008f, 112f);
 
@@ -55,6 +56,7 @@ namespace Match3.Presentation.Tests
             Set("compactRoot", compact);
             Set("compactContent", content);
             Set("regularRoot", regular);
+            Set("tallRoot", tall);
             Set("bottomControls", controls);
             Set("menuButton", menu);
             Set("restartButton", restart);
@@ -79,6 +81,7 @@ namespace Match3.Presentation.Tests
         [TestCase(60, 70, 940, 1750, 868f, HudTier.Regular, TestName = "Regular_AsymmetricInsets")]
         [TestCase(120, 90, 880, 1730, 808f, HudTier.Regular, TestName = "Regular_NarrowAsymmetricInsets")]
         [TestCase(108, 70, 864, 1504, 792f, HudTier.Regular, TestName = "Regular_ExactWidthAndHeightFloor")]
+        [TestCase(88, 30, 904, 1860, 832f, HudTier.Tall, TestName = "Tall_ExactWidthAndHeightFloor")]
         public void ApprovedPortraitLayout_StaysInsideSafeArea(
             int x, int y, int width, int height, float expectedBarWidth, HudTier expectedTier)
         {
@@ -173,7 +176,7 @@ namespace Match3.Presentation.Tests
             broken.SetActive(false);
             broken.transform.SetParent(canvasObject.transform, false);
             var brokenLayout = broken.AddComponent<SafeAreaLayout>();
-            foreach (string name in new[] { "topBar", "compactRoot", "compactContent", "regularRoot", "bottomControls", "menuButton", "restartButton" })
+            foreach (string name in new[] { "topBar", "compactRoot", "compactContent", "regularRoot", "tallRoot", "bottomControls", "menuButton", "restartButton" })
             {
                 Copy(name, brokenLayout);
             }
@@ -246,7 +249,7 @@ namespace Match3.Presentation.Tests
             broken.SetActive(false);
             broken.transform.SetParent(canvasObject.transform, false);
             var target = broken.AddComponent<SafeAreaLayout>();
-            foreach (string field in new[] { "topBar", "compactRoot", "regularRoot", "bottomControls", "menuButton", "restartButton" })
+            foreach (string field in new[] { "topBar", "compactRoot", "regularRoot", "tallRoot", "bottomControls", "menuButton", "restartButton" })
                 Copy(field, target);
             typeof(SafeAreaLayout).GetField("compactContent", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(target, missing ? null : broken.transform);
@@ -261,10 +264,30 @@ namespace Match3.Presentation.Tests
             info.SetValue(target, info.GetValue(layout));
         }
 
+        [TestCase("compactRoot")]
+        [TestCase("regularRoot")]
+        [TestCase(null)]
+        public void Awake_RejectsMissingOrDuplicateTallRoot(string duplicate)
+        {
+            var broken = new GameObject("BrokenTallLayout", typeof(RectTransform));
+            broken.SetActive(false);
+            broken.transform.SetParent(canvasObject.transform, false);
+            var target = broken.AddComponent<SafeAreaLayout>();
+            foreach (string field in new[] { "topBar", "compactRoot", "compactContent", "regularRoot", "bottomControls", "menuButton", "restartButton" })
+                Copy(field, target);
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var replacement = duplicate == null ? null : typeof(SafeAreaLayout).GetField(duplicate, flags).GetValue(layout);
+            typeof(SafeAreaLayout).GetField("tallRoot", flags).SetValue(target, replacement);
+            LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: Assign distinct Compact, Regular and Tall HUD roots"));
+            broken.SetActive(true);
+            Object.DestroyImmediate(broken);
+        }
+
         private void AssertRoots(HudTier tier)
         {
             Assert.That(layout.TopBar.Find("CompactHud").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Compact));
             Assert.That(layout.TopBar.Find("RegularHud").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Regular));
+            Assert.That(layout.TopBar.Find("TallHud").gameObject.activeSelf, Is.EqualTo(tier == HudTier.Tall));
         }
 
         // A child's rect in its parent's local space (no rotation or scale in this fixture).

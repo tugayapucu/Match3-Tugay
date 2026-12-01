@@ -51,6 +51,13 @@ namespace Match3.Presentation.Tests
         {
             Assert.That(hud.LevelNumber.text, Is.EqualTo(HudFormat.Count(expectedIndex + 1)));
             Assert.That(hud.LevelTotal.text, Is.EqualTo(HudFormat.OutOf(flowCatalog.Count)));
+            foreach (var stats in new[] { hud.RegularStats, hud.TallStats })
+            {
+                var number = stats.transform.Find("LevelNumber").GetComponent<TMPro.TMP_Text>();
+                var total = stats.transform.Find("LevelTotal").GetComponent<TMPro.TMP_Text>();
+                Assert.That(number.text, Is.EqualTo(hud.LevelNumber.text));
+                Assert.That(total.text, Is.EqualTo(hud.LevelTotal.text));
+            }
         }
 
         [TearDown]
