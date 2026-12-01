@@ -751,6 +751,82 @@ gold-rule mirroring. Step 7.4 checks the gem shadow and rendered rule appearance
 unchanged. The test runs and Editor readback are in
 `Builds/Validation/Phase18Step2/step7_2/` (ignored).
 
+## 18.2 Step 7.3 result — Tall HUD integration (2026-12-01)
+
+**Status.** Claude completed the independent technical review and the human
+approved Step 7.3 technically. Final Tall visual acceptance is pending
+Step 7.4. The Unity authoring operation created `TallHud.prefab` and
+`Fredoka-SemiBold Tall Goal Count Shadow.mat`, and wired the inactive prefab
+instance under `SampleScene/TopBar`. The Tall shell is 700 u high and the
+minimum width is 832 u. Tall uses the imported sprites, mirrored Regular
+gold rule, flexible baseline-aligned numeric pairs and baked fill highlight.
+
+**Runtime.** The uncapped selector chooses one of the three tiers. SafeAreaLayout
+sizes the existing TopBar and controls, turns off both other roots and then
+activates the selected root. The existing update still corrects for a Canvas
+scale that settles after scene load. The HUD remains hidden in Menu during
+that correction. LevelHudView validates three distinct views and forwards
+progress and catalog numbering to all three, including inactive views. Goal
+sprite and outcome title resolution run before writing, and Tall validates the
+same complete data Regular needs before any view writes. The Compact and
+Regular prefabs, shared Fredoka materials, board fitter and Core are unchanged.
+
+**Adapted tests.** Removed the five temporary Regular-cap cases and the capped
+assertion in the geometry sweep. The 40,614-profile uncapped sweep and all tier
+boundary and fallback cases remain. The scene fixture uses the uncapped selector
+for default screen expectations and retains both Compact/Regular real-move
+directions. It adds Tall → Regular → Compact → Tall at a fixed SafeArea width
+of 904 u (heights 1860, 1600, 1500, 1860). A real goal-producing touch move
+precedes the switches. Tests compare the same session and progression, board
+cell size, central and outer-edge picking, active root, catalog-derived
+numbering and all three HUD snapshots after natural Canvas layout. Coverage
+also checks Tall while Confirmation and Outcome are visible, then Menu
+visibility. Startup validation and invalid-state tests cover missing or
+duplicate views and roots, malformed values, invalid levels and missing sprites.
+
+**Text fit.** Fredoka's face metrics size the TMP rectangles. The first completed
+focused run exposed two Tall prefab failures. The LEVEL ink exceeded its
+line-height-only baseline-centered rectangle. The five baseline-aligned boxes
+now use the greater of face line height and twice the larger of ascent and
+descent, plus 2 u. Their anchors and shared baselines stay fixed. The Tall
+prefab cases check overflow flags, visible ink, and count and total clearance
+between the COLLECT label and the progress track, including 4 u for the underlay.
+
+**Initial Unity captures.** At the 832 u floor the capture uses the synthetic
+SafeArea `(88, 30, 904, 1860)` in a 1080×1920 Game view, with **98.54 px** cells.
+At 1008 u it uses the full 1080×2340 Game view, with **120 px** cells. Both show
+the isolated Level 1 session and the widest display-only fixture
+(`22 / 22`, `222222`). The baseline measured **127 u down from CountRow top**
+and **171 u down from MissionText top**. In the minimum-width widest fixture
+the count's visible ink begins about 43 px below the COLLECT label's ink.
+The matched underlay-on/off frames show changed pixels ending 21 px above
+the progress track. This is initial Editor evidence for visual review.
+
+**Runner recovery.** The first focused attempt stopped after 123 finished cases
+with a Test Framework `NullReferenceException` at `PlayModeRunTask.cs:52`
+and the previously documented `KEYS`/`TSCR` Input System mismatch. The
+interrupted job, Console stack traces and temporary
+harness scene are retained in `Builds/Validation/Phase18Step2/step7_3/` (ignored).
+Clearing the stuck job left only a virtual Touchscreen. A full Editor restart
+and MCP reconnection restored native Keyboard and Mouse. The recurrence is
+in the WatchList, and the underlying cause remains unconfirmed.
+
+**Regression totals.** Focused PlayMode passed **145/145** after the text fit
+correction. Full EditMode passed **808/808** (813 − 5 cap-only cases + 0).
+Full PlayMode passed **469** (450 + 19), with **3 expected skips and 0 failures**.
+The 19 additions are seven Tall prefab cases, seven view validation cases,
+four SafeArea layout cases and one same-width scene case. The runner error
+did not recur in the final focused or full suites.
+
+**Serialized diff and cleanup.** Unity added the Tall prefab instance,
+one TopBar child link and the two scene references. The new instance includes
+Unity's default transform overrides and an empty `m_Name` with its generated
+trailing space. The Compact and Regular prefabs and shared font assets matched
+their pre-edit hashes. Android/1080×1920 was restored, the temporary preset and
+fixture key were removed, and normal progression read back unchanged.
+SampleScene is clean and idle. The evidence, full repository diff with the
+new files, and tests are under `Builds/Validation/Phase18Step2/step7_3/`.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
