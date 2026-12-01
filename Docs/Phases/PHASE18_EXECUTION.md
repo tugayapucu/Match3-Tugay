@@ -704,6 +704,53 @@ and normal Editor progression unchanged. The Git index is empty and the two
   space and check the mirrored rules at their rendered widths. The progress
   fill retains the baked highlight used by Regular.
 
+## 18.2 Step 7.2 result — Tall HUD eligibility (2026-12-01)
+
+**Status.** Claude completed the independent review with no blocking findings,
+and the human approved Step 7.2 on December 1. The runtime still passes the
+Regular cap. The Tall prefab and scene activation belong to Step 7.3.
+
+**Rule.** `HudTierLayout.Select` checks Tall's 832 u shell floor and the existing
+control-row and board-fit geometry. Two 36 u HUD margins make the SafeArea
+width floor 904 u. With the scene's 48 u board margins and Tall's 1052 u
+reservation, the height floor is `safeWidth + 956 u`. The selector calculates
+that floor from the actual board margins and tier metrics. Regular keeps its
+792 u shell floor, and Compact keeps its existing fallback and scaling.
+
+**Changed test expectations.** The four cases below meet Tall's height
+requirement but have less than 832 u of usable shell width. Their board cell
+sizes are preserved and their uncapped selector expectation changes from Tall
+to Regular.
+
+| Test | SafeArea (u) | Shell width (u) |
+|---|---|---:|
+| `Boundaries_SwitchExactlyWhereTheBoardStopsBeingWidthLimited` | 880×1836 | 808 |
+| `Boundaries_SwitchExactlyWhereTheBoardStopsBeingWidthLimited` | 864×1820 | 792 |
+| `WidthBoundary_RequiresRoomForTheUnscaledRegularContent` | 864×3000 | 792 |
+| `WidthBoundary_RequiresRoomForTheUnscaledRegularContent` | 864.1×3000 | 792.1 |
+
+The width and height threshold sweep uses each tier's own content floor.
+Tall's at-threshold result is now Regular for widths from 864 u up to 904 u
+exclusive. Just below Tall's height threshold, the fallback still starts at
+the Regular width floor. The cell-size sweep adds widths 903.9, 904 and 904.1 u
+and compares **40,614 SafeAreas** against the original board geometry with
+both uncapped and Regular-capped selection.
+
+**New cases.** Exact Tall entry at 904×1860, both sides of the two boundaries,
+and narrow areas with extra height. Synthetic rectangles include the approved
+`(88, 30, 904, 1860)` floor and asymmetric 940 u and 880 u widths. They check the
+selected tier, horizontal board centering and the limiting board span. Margin
+cases at 32 u and 64 u move Tall's height boundary while using the same width
+floor. Step 7.3 still owns the real-scene synthetic Tall test and right-hand
+gold-rule mirroring. Step 7.4 checks the gem shadow and rendered rule appearance.
+
+**Validation.** At Android/1080×1920, focused layout tests passed **109/109**
+(75 selector and 34 Compact geometry). Full EditMode passed **813/813**
+(798 + 15). Full PlayMode passed **450**, with **3 expected timing skips and
+0 failures**. SampleScene is clean and idle, and normal progression read back
+unchanged. The test runs and Editor readback are in
+`Builds/Validation/Phase18Step2/step7_2/` (ignored).
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
