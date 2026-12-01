@@ -118,6 +118,9 @@ namespace Match3.Presentation
         // B4-A v3 §9: the narrowest shell that fits the Regular mission row and both stat wells.
         public const float RegularMinContentWidth = 792f;
 
+        // Tall needs a 416 u mission text column plus 60 u shell insets and 356 u of well layout.
+        public const float TallMinContentWidth = 832f;
+
         // The narrowest button whose label stays at a readable size.
         public const float MinButtonWidth = 220f;
 
@@ -152,10 +155,10 @@ namespace Match3.Presentation
                 throw new ArgumentOutOfRangeException(nameof(maxTier), maxTier, "Unknown HUD tier.");
 
             float hudWidth = HudWidth(safeSize.x);
-            // Share Regular's content floor so a Tall result can also be displayed as Regular.
             if (maxTier == HudTier.Compact || hudWidth < RegularMinContentWidth) return HudTier.Compact;
 
-            if (maxTier == HudTier.Tall && FitsTier(Tall, safeSize, boardSideMargin, hudWidth)) return HudTier.Tall;
+            if (maxTier == HudTier.Tall && hudWidth >= TallMinContentWidth
+                && FitsTier(Tall, safeSize, boardSideMargin, hudWidth)) return HudTier.Tall;
             if (FitsTier(Regular, safeSize, boardSideMargin, hudWidth)) return HudTier.Regular;
             return HudTier.Compact;
         }
@@ -227,7 +230,7 @@ namespace Match3.Presentation
         {
             float regionWidth = safeSize.x - 2f * boardSideMargin;
             float regionHeight = safeSize.y - tier.ReservedHeight;
-            // Guard against future tier sizes whose controls exceed the shared content width floor.
+            // Guard against future tier sizes whose controls exceed their content width floor.
             return hudWidth >= tier.ControlsWidth && regionWidth > 0f && regionHeight >= regionWidth;
         }
 

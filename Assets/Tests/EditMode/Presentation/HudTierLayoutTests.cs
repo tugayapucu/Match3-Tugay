@@ -62,7 +62,7 @@ namespace Match3.Presentation.Tests
         [TestCase(940f, 1895.9f, HudTier.Regular)]
         [TestCase(940f, 1580f, HudTier.Regular)]
         [TestCase(940f, 1579.9f, HudTier.Compact)]
-        [TestCase(880f, 1836f, HudTier.Tall)]
+        [TestCase(880f, 1836f, HudTier.Regular)]
         [TestCase(880f, 1835.9f, HudTier.Regular)]
         [TestCase(880f, 1520f, HudTier.Regular)]
         [TestCase(880f, 1519.9f, HudTier.Compact)]
@@ -70,47 +70,81 @@ namespace Match3.Presentation.Tests
         [TestCase(864f, 1504f, HudTier.Regular)]
         [TestCase(864f, 1504.1f, HudTier.Regular)]
         [TestCase(864f, 1819.9f, HudTier.Regular)]
-        [TestCase(864f, 1820f, HudTier.Tall)]
+        [TestCase(864f, 1820f, HudTier.Regular)]
         public void Boundaries_SwitchExactlyWhereTheBoardStopsBeingWidthLimited(float safeWidth, float safeHeight, HudTier expected)
         {
             Assert.That(HudTierLayout.Select(new Vector2(safeWidth, safeHeight), BoardMargin), Is.EqualTo(expected));
         }
 
-        // The taller choices previously passed on height alone at w < 864, where Regular's
-        // 792 u content cannot fit. Both now fall back to Compact even at those heights.
+        // Below Regular's 792 u shell floor, both taller tiers fall back to Compact.
         [TestCase(700f, 3000f, HudTier.Compact)]
         [TestCase(863.9f, 1504f, HudTier.Compact)]
         [TestCase(863.9f, 3000f, HudTier.Compact)]
-        [TestCase(864f, 3000f, HudTier.Tall)]
-        [TestCase(864.1f, 3000f, HudTier.Tall)]
+        [TestCase(864f, 3000f, HudTier.Regular)]
+        [TestCase(864.1f, 3000f, HudTier.Regular)]
         public void WidthBoundary_RequiresRoomForTheUnscaledRegularContent(float width, float height, HudTier expected)
         {
             Assert.That(HudTierLayout.Select(new Vector2(width, height), BoardMargin), Is.EqualTo(expected));
         }
 
-        [TestCase(1471.9f, 64f, HudTier.Compact)]
-        [TestCase(1472f, 64f, HudTier.Regular)]
-        [TestCase(3000f, 432f, HudTier.Compact)]
-        public void BoardMargin_DeterminesHeightThresholdAndWhetherTheBoardHasRoom(
-            float height, float margin, HudTier expected)
+        [TestCase(903.9f, 1860f, HudTier.Regular)]
+        [TestCase(904f, 1859.9f, HudTier.Regular)]
+        [TestCase(904f, 1860f, HudTier.Tall)]
+        [TestCase(904f, 1860.1f, HudTier.Tall)]
+        [TestCase(904.1f, 1860f, HudTier.Regular)]
+        [TestCase(904.1f, 1860.1f, HudTier.Tall)]
+        [TestCase(880f, 3000f, HudTier.Regular)]
+        [TestCase(903.9f, 3000f, HudTier.Regular)]
+        public void TallBoundary_RequiresBothContentWidthAndBoardHeight(float width, float height, HudTier expected)
         {
-            Assert.That(HudTierLayout.Select(new Vector2(864f, height), margin), Is.EqualTo(expected));
+            Assert.That(HudTierLayout.Select(new Vector2(width, height), BoardMargin), Is.EqualTo(expected));
+        }
+
+        [TestCase(88f, 30f, 904f, 1860f, HudTier.Tall, 808f)]
+        [TestCase(60f, 70f, 940f, 2170f, HudTier.Tall, 844f)]
+        [TestCase(120f, 70f, 880f, 2170f, HudTier.Regular, 784f)]
+        public void SyntheticSafeArea_FitsContentAndKeepsBoardWidth(
+            float x, float y, float width, float height, HudTier expected, float boardWidth)
+        {
+            var safe = new Rect(x, y, width, height);
+            HudTier selected = HudTierLayout.Select(safe.size, BoardMargin);
+            Assert.That(selected, Is.EqualTo(expected));
+            HudTierMetrics metrics = HudTierLayout.Metrics(selected);
+            Rect region = BoardCameraFraming.ContentRegion(safe, safe.yMax - metrics.TopOffset - metrics.HudHeight,
+                safe.yMin + metrics.BottomOffset + metrics.ButtonHeight, BoardMargin, SafeAreaLayout.BoardControlGap);
+            Assert.That(region.center.x, Is.EqualTo(safe.center.x));
+            Assert.That(Mathf.Min(region.width, region.height), Is.EqualTo(boardWidth));
+        }
+
+        [TestCase(864f, 1471.9f, 64f, HudTier.Compact)]
+        [TestCase(864f, 1472f, 64f, HudTier.Regular)]
+        [TestCase(864f, 3000f, 432f, HudTier.Compact)]
+        [TestCase(904f, 1827.9f, 64f, HudTier.Regular)]
+        [TestCase(904f, 1828f, 64f, HudTier.Tall)]
+        [TestCase(904f, 1891.9f, 32f, HudTier.Regular)]
+        [TestCase(904f, 1892f, 32f, HudTier.Tall)]
+        public void BoardMargin_DeterminesHeightThresholdAndWhetherTheBoardHasRoom(
+            float width, float height, float margin, HudTier expected)
+        {
+            Assert.That(HudTierLayout.Select(new Vector2(width, height), margin), Is.EqualTo(expected));
         }
 
         [Test]
         public void Boundaries_RequireContentWidthAndFollowTheBoardRegionWidth()
         {
-            float minimumWidth = HudTierLayout.RegularMinContentWidth + 2f * HudTierLayout.HudSideMargin;
+            float regularMinimum = HudTierLayout.RegularMinContentWidth + 2f * HudTierLayout.HudSideMargin;
+            float tallMinimum = HudTierLayout.TallMinContentWidth + 2f * HudTierLayout.HudSideMargin;
             for (float width = 700f; width <= 1080f; width += 1f)
             {
                 float regionWidth = width - 2f * BoardMargin;
                 foreach (var tier in new[] { HudTierLayout.Tall, HudTierLayout.Regular })
                 {
                     float threshold = regionWidth + tier.ReservedHeight;
-                    HudTier expectedAtThreshold = width >= minimumWidth ? tier.Tier : HudTier.Compact;
-                    HudTier expectedBelow = width >= minimumWidth && tier.Tier == HudTier.Tall
+                    float minimumWidth = tier.Tier == HudTier.Tall ? tallMinimum : regularMinimum;
+                    HudTier expectedBelow = width >= regularMinimum && tier.Tier == HudTier.Tall
                         ? HudTier.Regular
                         : HudTier.Compact;
+                    HudTier expectedAtThreshold = width >= minimumWidth ? tier.Tier : expectedBelow;
                     Assert.That(HudTierLayout.Select(new Vector2(width, threshold), BoardMargin),
                         Is.EqualTo(expectedAtThreshold), $"width {width}, at {tier.Tier} height");
                     Assert.That(HudTierLayout.Select(new Vector2(width, threshold - 0.01f), BoardMargin),
@@ -122,7 +156,8 @@ namespace Match3.Presentation.Tests
         [Test]
         public void EverySafeArea_KeepsTodaysCellSize_OrHasNoRoomExactlyAsToday()
         {
-            foreach (float width in new[] { 600f, 700f, 784f, 808f, 844f, 863f, 864f, 880f, 940f, 1000f, 1080f })
+            foreach (float width in new[]
+                { 600f, 700f, 784f, 808f, 844f, 863f, 864f, 880f, 903.9f, 904f, 904.1f, 940f, 1000f, 1080f })
             {
                 for (float height = 300f; height <= 3200f; height += 1f)
                 {
