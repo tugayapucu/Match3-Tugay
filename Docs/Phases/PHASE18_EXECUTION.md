@@ -827,6 +827,83 @@ fixture key were removed, and normal progression read back unchanged.
 SampleScene is clean and idle. The evidence, full repository diff with the
 new files, and tests are under `Builds/Validation/Phase18Step2/step7_3/`.
 
+## 18.2 Step 7.4 result — Tall HUD final validation (2026-12-06)
+
+**Review status (2026-12-07).** Claude completed independent review with no
+findings. The human accepted the Tall HUD visuals, including the halo, shadows,
+gold rules, sliced sprites, fill states and board positioning. The goal-count
+baseline stays at 127 u below the CountRow top (171 u below the MissionText
+top). The baked fill highlight is final for Tall. Physical S23 verification
+remains in 18.5.
+
+**Native Unity captures.** The 12 new PNGs cover Playing at full 1080×2160,
+1080×2400 and 1440×2960, five states at the synthetic asymmetric
+1080×2340 Tall case, Playing at its synthetic Regular fallback, and three
+minimum-width fill/shadow frames. The actual full-width 1080×2340 Playing
+and widest fixtures, minimum-width Playing, widest fixture and underlay-off
+frames are reused from 7.3. Matched Regular geometry is reused from 6.4.
+The review sheet and raw filenames distinguish full Game views, synthetic
+SafeAreas and fixture-driven overlays or progress values.
+
+| Game view | SafeArea | Tier and shell width | Board cell | Top / bottom board gap |
+| --- | --- | --- | --- | --- |
+| 1080×2160 | Full | Tall, 1008 u | 120 px | 106 / 106 u |
+| 1080×2400 | Full | Tall, 1008 u | 120 px | 226 / 226 u |
+| 1440×2960 | Full, scale 1.3333 | Tall, 1008 u | 160 px (120 u) | 136 / 136 u |
+| 1080×2340 | (60, 70, 940, 2170), synthetic | Tall, 868 u | 102.93 px | 179.29 / 179.29 u |
+| 1080×2340 | (120, 70, 880, 2170), synthetic | Regular, 808 u | 95.61 px | 366.56 / 366.56 u |
+| 1080×1920 | (88, 30, 904, 1860), synthetic | Tall, 832 u | 98.54 px | 41.85 / 41.85 u |
+
+Board cells matched the original fit at every measured profile. Relative
+to the matching Regular layouts from 6.4, the Tall board center is 102 u
+lower (136 px at 1440×2960). The existing same-width three-tier scene
+transition, center and edge picking, and 40,614-profile geometry sweep
+remain covered. The asymmetric HUD/board width difference remains with
+the board-panel step.
+
+**Native visual inspection.** The 832 u and 1008 u crops show Level 1
+(`0 / 25`) and the widest fixture (`22 / 22`, score `222222`).
+The count's ink begins about 43 u below the COLLECT label ink, and the
+widest matched underlay comparison at 832 u leaves 21 px above the track.
+The count remains closer to the track than the label. The blue halo and
+soft gem shadow are visible in Unity's Linear rendering. Gold rules fade
+in opposite directions and their thin edges remain visible. The shell,
+wells, track and fill retain their corners across the reviewed widths,
+with no visible stretched seams. The matched 832 u Play Mode shell-shadow
+comparison measured a 0.445% mean RGB reduction on sampled first-row
+gem pixels and a 4.082% maximum. The shadow was restored.
+
+**Fill and overlays.** Zero hides the fill. At 832 u, 1/30 draws a visible
+13.87 u pill with compressed end caps and 12/30 draws a 166.4 u fill.
+Completion spans the track. The baked highlight remains visible in the
+native crops. At synthetic Tall insets, Confirmation, Won and All Levels
+Complete darken all four strips outside SafeArea as well as the shell and
+shadow. Cards sort above their dimmers, stay inside the SafeArea, and
+their buttons are the top UI raycast hits. The post-completion Menu hides
+the HUD and modal dimmers. Lost remains covered by existing PlayMode tests.
+
+**Startup.** The existing resolution-independent startup test passed in an
+actual 1080×2340 Android Game view with full SafeArea (0, 0, 1080, 2340),
+Canvas scale 1, Tall selected and TopBar height 700 u. The HUD was hidden
+at load and throughout Menu, and visible on Play with only Tall active.
+The temporary readback line was removed after saving the XML. The Game
+view was restored to Android/1080×1920 before the final suites.
+
+**Tests and cleanup.** `TallHudViewTests.AssertCountClearance` now measures
+the track's top from its RectTransform instead of using an 18 u half-height.
+Focused PlayMode passed **145/145**. Full EditMode passed **808/808**.
+Full PlayMode passed **469**, with **3 expected timing skips and 0 failures**
+out of 472. The Input System and Test Framework interruptions recorded in
+the WatchList did not recur. Unity is idle on a clean SampleScene.
+The temporary Game view presets and isolated progression key were removed.
+Normal Editor progression remained at 1, and the scene, prefabs and Tall
+underlay material matched their before-run hashes.
+
+The review sheet, native crops, raw captures, per-profile measurements,
+test XML and validation diff are under
+`Builds/Validation/Phase18Step2/step7_4/` (ignored). Step 7.4 changed only
+this record and the clearance test.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
