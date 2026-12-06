@@ -192,8 +192,8 @@ namespace Match3.Presentation.Tests
             BoundsY(collect, mission, out float labelBottom, out _);
             BoundsY(count, mission, out float countBottom, out float countTop);
             BoundsY(target, mission, out float totalBottom, out float totalTop);
-            float trackTop = mission.InverseTransformPoint(
-                Rect(Mission + "ProgressBar/Track").TransformPoint(new Vector3(0, 18))).y;
+            var track = Rect(Mission + "ProgressBar/Track");
+            float trackTop = mission.InverseTransformPoint(track.TransformPoint(0, track.rect.yMax, 0)).y;
             Assert.That(Mathf.Max(countTop, totalTop), Is.LessThan(labelBottom));
             Assert.That(Mathf.Min(countBottom - 4f, totalBottom), Is.GreaterThan(trackTop));
         }
