@@ -1,5 +1,49 @@
 # Art Provenance
 
+## Phase 18 — Shared gameplay button sprites
+
+`GenerateHudSprites.py --buttons --tier compact|regular|tall` writes one tier
+at a time under `Assets/Art/Hud/Buttons/`. Menu and Restart share the artwork.
+Sources are the frozen B4-A Final Polish v3 export and handoff spec cited in
+the Tall HUD section, and `RegularScreen.dc.html` (SHA-256
+`0c79a31ffe3d5a869bde972b2ace31e586ede4d792a7a6b46054e5cb30db900b`).
+The frozen correction in `Docs/Phases/PHASE18_EXECUTION.md` supersedes the
+HTML preview's 8 u Compact and 10 u Tall press offsets. The face moves down
+by the full lip height in every tier (10 / 12 / 12 u). The label stays over
+the resting face throughout the press.
+
+| Tier | Resting face + lip (u) | Radius (u) | Surface px / side slice px / max | Shadow px / side slice px / max |
+| --- | --- | --- | --- | --- |
+| Compact | 102 + 10 | 34 | 144×224 / 68 / 256 | 288×368 / 140 / 512 |
+| Regular | 124 + 12 | 40 | 168×272 / 80 / 512 | 336×440 / 164 / 512 |
+| Tall | 132 + 12 | 40 | 168×288 / 80 / 512 | 336×456 / 164 / 512 |
+
+- Normal has gradient stops at 0%, 60%, 100% in `#2E3688 / #232A70 / #1D2360`, a 2 u `#96A5FF` border at 28%, a 2 u white inset highlight at 12% and a `#0A0E36` lip.
+- Highlighted brightens the face stops by 10% in sRGB and uses `#AAB9FF` at 50% for the border. Selected will reuse Highlighted.
+- Pressed keeps the lip base fixed and translates the normal face, stroke and highlight downward by exactly the lip height within the same PNG.
+- Disabled uses provisional stops `#252A4B / #1F2341 / #1A1E38`, a 16% normal-colour stroke and a 5% white highlight. Its sign-off is under the actual modal dimmers in 8.3.
+- The black 40% drop shadow uses the generator's CSS blur, with its body cut out. Compact uses y offset 12 u, blur 24 u and margin 36 u. Its sprite extends 36 u left/right, 24 above and 48 below the button. Regular and Tall use offset 14 u, blur 28 u and margin 42 u, extending 42 left/right, 28 above and 56 below. These extents are decorative.
+- Generation is at 2 px/u. PNGs use horizontal slicing only, with independent left and right caps and zero top/bottom borders. Import as Single, Full Rect, centered, 200 PPU, NPOT None, sRGB, alpha from input, Alpha Is Transparency, bilinear, clamp, uncompressed, no mipmaps, CPU readback or physics shape. Android overrides to RGBA32 at the same maximum as default. The import tests verify source and imported dimensions.
+- Offline sRGB previews are in `Builds/Validation/Phase18Step2/step8_1/design-widths.png` (340, 340, 360 u) and `minimum-220u.png` (all tiers at 220 u). Each shows actual horizontal slices composited with the corresponding shadow. The column headings identify the state. Unity label placement and Linear-space rendering are later checks.
+
+| Button sprite | SHA-256 (PNG file) |
+| --- | --- |
+| Compact/Disabled | 0363fe5d0bbc36b54612c586cbd093c1ee23caf99a65a38d960ca30ae8619fe5 |
+| Compact/Highlighted | 2b621ed6249c313547907469d56238d13bdc9b198d39dd51080ba61eb3d49f56 |
+| Compact/Normal | 0c48d6d70a78316f4ea08e65ba308898317e7f16710fe4bd460ef72f8376bdc8 |
+| Compact/Pressed | 8df6e65c553f3c389ae7dd30450b8760241c8c4d9135ff0821ad3c2351971f77 |
+| Compact/Shadow | 2a3f738627d62f2d18d1183a50e874b595fde774cd13a40925965acda033d1c8 |
+| Regular/Disabled | d5c06f1724bda228224ebc35a0d9ff4db384ce808baff54be55659c21a7904e5 |
+| Regular/Highlighted | f64637185b34a857c5360140be9ea5711fa9d434b8b31eeb51fcaadbed27f639 |
+| Regular/Normal | 7ce2baffa911ef1ab057611060557cac71eaac1f952571391ea6019249524a8e |
+| Regular/Pressed | ad5d2bebc44b2bfc7d4c801f8664184b5d3a1855c86f75f76260ec5c0184e2d7 |
+| Regular/Shadow | 378d934b145b00ee1e5a01291c924207606ad191bfdc6a37e482d3903910cda9 |
+| Tall/Disabled | 5b8330704ab2cb6ba2fdb859805468ae301544f118fdfffdc852ab2be5a7571d |
+| Tall/Highlighted | 77bf0eba0755f2794d0c2d06121cae9a24d516062d16b025157a41a761e175f0 |
+| Tall/Normal | 624a2d6afaced7ff2b116b1ae41eddc671a71044ce2edde949dbd81b8b2ffbaf |
+| Tall/Pressed | bd4e77fa2a00fca608172fd42fa5caf9f3c2a950c6e1b5189104a39366fee737 |
+| Tall/Shadow | 5dca7a79d67fad6bc4a1925b4aa5eb6cd632ff82affd4b872ae3a5be33d3bc36 |
+
 ## Phase 18 — Tall HUD sprites
 
 The eight sprites in `Assets/Art/Hud/Tall/` come from frame 1a of the approved
