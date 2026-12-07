@@ -1,7 +1,8 @@
 """HUD sprites from the approved B4-A Final Polish v3 design; Python standard library only.
 
-Run from any directory: python /path/to/GenerateHudSprites.py [--tier compact|regular|tall] [--out DIR]
-The default tier is Compact. Each tier writes to its own folder under Assets/Art/Hud by default.
+Run from any directory: python /path/to/GenerateHudSprites.py [--tier compact|regular|tall] [--buttons] [--out DIR]
+The default tier is Compact. The output folder is Assets/Art/Hud/<Tier> for HUD sprites
+and Assets/Art/Hud/Buttons/<Tier> for the shared button controls.
 
 Dimensions are in Canvas units (u) at the 1080-wide reference. Sprites are drawn at 2 pixels per
 unit and imported at 200 pixels per unit,
@@ -218,8 +219,8 @@ def shell(width=SHELL_WIDTH, height=SHELL_HEIGHT, radius=SHELL_RADIUS):
 
 
 def shadow(shell_width=SHELL_WIDTH, shell_height=SHELL_HEIGHT, radius=SHELL_RADIUS,
-           offset=SHADOW_OFFSET, blur_radius=SHADOW_BLUR, margin=SHADOW_MARGIN):
-    """Cut the shell body out of its downward-offset drop shadow, as in CSS."""
+           offset=SHADOW_OFFSET, blur_radius=SHADOW_BLUR, margin=SHADOW_MARGIN, color=SHADOW_COLOR):
+    """Cut the rounded rectangle out of its downward-offset drop shadow, as in CSS."""
     width = shell_width + 2 * margin
     height = shell_height + 2 * margin
     top, left = margin - offset, margin
@@ -228,7 +229,7 @@ def shadow(shell_width=SHELL_WIDTH, shell_height=SHELL_HEIGHT, radius=SHELL_RADI
     blurred = blur(coverage(width, height, cast), width, height, blur_radius)
     under = coverage(width, height, body)
     canvas = Canvas(width, height)
-    canvas.paint([b * (1 - u) for b, u in zip(blurred, under)], constant(SHADOW_COLOR))
+    canvas.paint([b * (1 - u) for b, u in zip(blurred, under)], constant(color))
     return canvas
 
 
@@ -364,15 +365,64 @@ TALL_SPRITES = {
 # Tall references Regular's existing LevelRule sprite.
 TIERS = {'compact': COMPACT_SPRITES, 'regular': REGULAR_SPRITES, 'tall': TALL_SPRITES}
 
+# Height, radius, lip, shadow offset and CSS blur in Canvas units.
+BUTTON_GEOMETRY = {'compact': (112, 34, 10, 12, 24),
+                   'regular': (136, 40, 12, 14, 28),
+                   'tall': (144, 40, 12, 14, 28)}
+
+
+def button_surface(width, height, radius, lip, state):
+    face_height = height - lip
+    top = lip if state == 'Pressed' else 0
+    face = rounded_rect(0, top, width, top + face_height, radius)
+    inner = rounded_rect(2, top + 2, width - 2, top + face_height - 2, radius - 2)
+    lowered = rounded_rect(2, top + 4, width - 2, top + face_height, radius - 2)
+    canvas = Canvas(width, height)
+    canvas.paint(coverage(width, height, rounded_rect(0, 0, width, height, radius)),
+                 constant((10, 14, 54, 1)))
+    colors = [(46, 54, 136), (35, 42, 112), (29, 35, 96)]
+    stroke, highlight = (150, 165, 255, .28), .12
+    if state == 'Highlighted':
+        colors = [tuple(round(c * 1.1) for c in rgb) for rgb in colors]
+        stroke = (170, 185, 255, .5)
+    elif state == 'Disabled':
+        # Provisional muted palette for the later modal-dimmer review.
+        colors = [(37, 42, 75), (31, 35, 65), (26, 30, 56)]
+        stroke, highlight = (150, 165, 255, .16), .05
+    stops = [(pos, (*rgb, 1)) for pos, rgb in zip((0, .6, 1), colors)]
+    canvas.paint(coverage(width, height, face),
+                 lambda row: mix(stops, ((row + .5) / SCALE - top) / face_height))
+    canvas.paint(coverage(width, height, lambda x, y: inner(x, y) and not lowered(x, y)),
+                 constant((255, 255, 255, highlight)))
+    canvas.paint(coverage(width, height, lambda x, y: face(x, y) and not inner(x, y)),
+                 constant(stroke))
+    return canvas
+
+
+def button_sprites(tier):
+    height, radius, lip, offset, blur_radius = BUTTON_GEOMETRY[tier]
+    width = 2 * radius + 4
+    sprites = {state + '.png': partial(button_surface, width, height, radius, lip, state)
+               for state in ('Normal', 'Highlighted', 'Pressed', 'Disabled')}
+    sprites['Shadow.png'] = partial(shadow, width, height, radius, offset, blur_radius,
+                                    3 * blur_radius // 2, (0, 0, 0, .4))
+    return sprites
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--tier', choices=TIERS, default='compact')
+    parser.add_argument('--buttons', action='store_true', help='generate the shared gameplay button artwork')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
-    target = args.out or Path(__file__).resolve().parents[2] / 'Assets/Art/Hud' / args.tier.title()
+    root = Path(__file__).resolve().parents[2] / 'Assets/Art/Hud'
+    sprites = TIERS[args.tier]
+    if args.buttons:
+        root = root / 'Buttons'
+        sprites = button_sprites(args.tier)
+    target = args.out or root / args.tier.title()
     target.mkdir(parents=True, exist_ok=True)
-    for name, draw in TIERS[args.tier].items():
+    for name, draw in sprites.items():
         data = draw().png()
         (target / name).write_bytes(data)
         print(f'{target / name}: {len(data)} bytes')
