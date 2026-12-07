@@ -945,6 +945,96 @@ pressed override and a single confirmation on release. Cover disabled
 switching and recovery and review the disabled state under Confirmation
 and Outcome. Preserve the existing hit rects, navigation and listeners.
 
+## 18.2 Step 8.2 result — Shared gameplay button integration (2026-12-07)
+
+**Status (2026-12-07).** Codex implemented the runtime, scene and tests and captured all six Game views. During the temporary handoff Claude measured the images, reran the tests, verified cleanup and drafted this record. Claude reviewed Codex's implementation independently. ChatGPT reviewed the supplied visual and test evidence. On resuming, Codex checked Claude's measurements against the source PNGs, the runner results against the handoff and the scene delta against the pre-edit scene. The human accepted the resting and pressed appearances and the existing label alignment. The disabled palette awaits the 8.3 review beneath the actual Confirmation and Outcome dimmers.
+
+**Runtime.** New `GameplayButtonRowView` on `Canvas/SafeArea/LevelHud/BottomControls`
+holds the three serialized sprite sets (normal, highlighted, pressed, disabled,
+shadow) and the Button, Surface, Shadow and Label references for Menu and
+Restart. Typography and geometry are code constants: maximum label size 46/50/52 u,
+character spacing 0/2/2 (TMP's em/100, so .02 em), label bottom offset 10/12/12 u
+with zero top offset (the lip height, so the label centres on the resting face),
+and Shadow offsets of 36/42 u left and right, 24/28 u above and 48/56 u below.
+`ApplyTier` sets the Shadow sprite and rect, the label settings, then
+`Surface.sprite`, then `Button.spriteState`. Unity then re-shows the
+current state's sprite. It runs on every layout application with no
+last-tier cache. `SafeAreaLayout` gains the required `buttonRow` reference.
+Its `Awake` calls `ValidateConfiguration`, which checks the five sprites per
+tier, distinct buttons under BottomControls, each child's parent and
+`targetGraphic == Surface`. `ApplyLayout` calls `ApplyTier` after sizing the
+buttons. `FitControls`, Core, `BoardCameraFitter` and the flow logic are unchanged.
+
+**Scene.** Each existing button root keeps its GameObject, `Button`
+component, anchors, pivot, `Navigation.None` and code-added listeners. New
+children in draw order: `Shadow` (Sliced, raycast off), `Surface` (Sliced,
+stretched to the button rect with zero offsets, alpha hit threshold 0, the
+only raycast target) and the existing label. The orange root Images were removed. Each
+Button now targets its Surface with the Sprite Swap transition and the
+Highlighted sprite also serves Selected. Labels use Fredoka SemiBold SDF,
+`#E8ECFF`, raycast off, with the new shared material
+`Fredoka-SemiBold Gameplay Button Shadow.mat`: underlay `#050828` at 60%,
+zero softness, dilation and horizontal offset, tuned to 2 u down at 50 u.
+Serialized delta against the pre-edit scene: 17 objects added (two Shadow
+and two Surface GameObjects with RectTransform, Image and CanvasRenderer,
+plus the row component). Two were removed (the two root Images). Fourteen were
+edited (both button GameObjects, RectTransforms and Buttons, both labels,
+BottomControls and the `SafeAreaLayout` reference). The root CanvasRenderers remain
+without a Graphic by explicit decision. Main Menu, Confirmation and Outcome are untouched.
+
+**Adapted and new tests.** `Scene_ButtonRowUsesTheHudButtons_EdgeAligned_WithTheirStyleKept(bool)`
+became `..._WithTierStyle(Compact, Regular, Tall)`. The orange tint and
+ColorTint assertions moved to Surface (white tint, Sprite Swap, sole raycast
+target, rect equal to the button). Edge, gap and label-fit checks remain.
+It adds per-tier sprites and slices, native sprite height equal to the
+rect height, shadow offsets and slice difference equal to twice the margin,
+label size, spacing, offsets and centre on the resting face, and the shared
+material's underlay values. Further checks cover the pressed sprite's face
+shifted by exactly the lip, all five states with a stationary label, a hit
+just inside the corner and a miss just outside. `MinimumWidthButtons_...`
+now expects 46 u at 220 u. `BelowMinimumButtons_...` keeps its one-line and
+overshoot checks with the range 24–45.99 u. The Main Menu background
+opacity assertion at line 108 was kept. `SafeAreaLayoutTests` builds a row
+in its fixture and adds `Awake_RejectsInvalidButtonStyle` (missing sprite,
+wrong target, missing row). New `Restart_HeldAcrossTierSwitch_ClicksOnlyOnReleaseInside(bool)`
+holds a real touch inside both the Compact and Regular rects across a switch.
+It checks the new pressed override, no action before release, one confirmation
+on release, the new disabled sprite on both buttons after a switch to Tall,
+and recovery after cancel. The release-outside case checks no click and a
+following ordinary tap.
+
+**Regression.** The first focused run passed 78/79. The release-outside case
+failed in TearDown on an Input System log, "Cached unprocessed value
+unexpectedly became outdated", after the touch was moved off the button and
+released. During implementation Codex added an ordinary tap after the cancelled drag to assert that the next release still opens exactly one confirmation. The cleanup error did not recur in the subsequent runs. Its cause is unconfirmed (see `Docs/KnownIssues/WatchList.md`). Results: focused 144/144, full
+EditMode 823/823 (823 + 0) and full PlayMode 475 passed with 3 expected skips
+and 0 failures (469 + 6: one more tier case, three validation cases, two
+held-touch cases). Claude's rerun on the unchanged tree: the held-touch
+cases passed three times in a row, then full EditMode 823/823 and full
+PlayMode 475 passed, 3 skips, 0 failures. The recorded runner interruptions
+did not recur. Only expected negative-test messages reached the Console.
+
+**Captures.** Restart pressed and released at actual Game views:
+Compact 1080×1200, Regular 1080×1920, Tall 1080×2340, all at Canvas scale 1.
+Measured from the PNGs: the face moves exactly 10/12/12 px with a pixel-exact
+match after the shift. No pixel in the measured 60 px surround outside the button rect changes, so the
+shadow and background stay fixed. The label's bright-ink box is identical
+in both frames, with about 97% of its pixels byte-identical. The rest are
+anti-aliased edges over the shifted gradient. Surface and label rects are
+identical between frames. The label ink centre sits 1.5–2 px below
+the resting-face centre because TMP centres the line box, not the cap
+height. The human accepted that alignment. Codex's first crop
+attempt misread the background as the face edge. Its output is kept in
+`screenshots/codex-first-crop-attempt/`.
+
+**Cleanup.** The temporary Game view presets and the isolated progression key
+were removed. Normal Editor progression still reads 1. Android/1080×1920
+was restored and SampleScene is clean and idle. A pre-existing
+`Match3.Tests.Flow.6c833bf4…` Editor PlayerPrefs key from an earlier test
+run was observed and left in place. Evidence, including the test XML, scene delta,
+captures, `press-release-native.png` and `pixels.txt`, is in
+`Builds/Validation/Phase18Step2/step8_2/` (ignored).
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
