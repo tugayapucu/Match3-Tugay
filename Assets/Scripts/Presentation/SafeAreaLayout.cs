@@ -15,6 +15,7 @@ namespace Match3.Presentation
         [SerializeField] private RectTransform bottomControls;
         [SerializeField] private RectTransform menuButton;
         [SerializeField] private RectTransform restartButton;
+        [SerializeField] private GameplayButtonRowView buttonRow;
         // The board's side margin, which BoardCameraFitter uses. The HUD has its own (HudTierLayout.HudSideMargin).
         [SerializeField] private float sideMargin = 48f;
 
@@ -60,6 +61,9 @@ namespace Match3.Presentation
             {
                 throw new InvalidOperationException("Assign the Menu and Restart buttons inside BottomControls to SafeAreaLayout.");
             }
+            if (!buttonRow)
+                throw new InvalidOperationException("Assign the gameplay button row to SafeAreaLayout.");
+            buttonRow.ValidateConfiguration(menuButton, restartButton);
         }
 
         private void OnEnable()
@@ -137,6 +141,7 @@ namespace Match3.Presentation
             var buttonSize = new Vector2(row.ButtonWidth, row.ButtonHeight);
             menuButton.sizeDelta = buttonSize;
             restartButton.sizeDelta = buttonSize;
+            buttonRow.ApplyTier(tier.Tier);
 
             RectTransform selected = tier.Tier switch
             {

@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
+using TMPro;
 using Object = UnityEngine.Object;
 
 namespace Match3.Presentation.Tests
@@ -12,6 +14,7 @@ namespace Match3.Presentation.Tests
     {
         private GameObject canvasObject;
         private SafeAreaLayout layout;
+        private Sprite rowSprite;
 
         [SetUp]
         public void SetUp()
@@ -60,6 +63,19 @@ namespace Match3.Presentation.Tests
             Set("bottomControls", controls);
             Set("menuButton", menu);
             Set("restartButton", restart);
+            var rowView = controls.gameObject.AddComponent<GameplayButtonRowView>();
+            rowSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), Vector2.zero);
+            foreach (string tier in new[] { "compact", "regular", "tall" })
+            {
+                var field = RowField(tier);
+                var artwork = field.GetValue(rowView);
+                foreach (var spriteField in artwork.GetType().GetFields())
+                    spriteField.SetValue(artwork, rowSprite);
+                field.SetValue(rowView, artwork);
+            }
+            ConfigureControl(rowView, "menu", menu);
+            ConfigureControl(rowView, "restart", restart);
+            Set("buttonRow", rowView);
             canvasObject.SetActive(true);
         }
 
@@ -67,6 +83,7 @@ namespace Match3.Presentation.Tests
         public IEnumerator TearDown()
         {
             Object.Destroy(canvasObject);
+            Object.Destroy(rowSprite);
             yield return null;
         }
 
@@ -300,7 +317,52 @@ namespace Match3.Presentation.Tests
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
 
-        private void Set(string field, RectTransform value)
+        private static FieldInfo RowField(string name) => typeof(GameplayButtonRowView)
+            .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static void ConfigureControl(GameplayButtonRowView row, string name, RectTransform root)
+        {
+            var button = root.gameObject.AddComponent<Button>();
+            var shadow = CreateRect("Shadow", root).gameObject.AddComponent<Image>();
+            var surface = CreateRect("Surface", root).gameObject.AddComponent<Image>();
+            var label = CreateRect("Label", root).gameObject.AddComponent<TextMeshProUGUI>();
+            button.targetGraphic = surface;
+            var field = RowField(name);
+            var control = field.GetValue(row);
+            var type = control.GetType();
+            type.GetField("button").SetValue(control, button);
+            type.GetField("shadow").SetValue(control, shadow);
+            type.GetField("surface").SetValue(control, surface);
+            type.GetField("label").SetValue(control, label);
+            field.SetValue(row, control);
+        }
+
+        [TestCase("sprite")]
+        [TestCase("target")]
+        [TestCase("row")]
+        public void Awake_RejectsInvalidButtonStyle(string broken)
+        {
+            var row = layout.BottomControls.GetComponent<GameplayButtonRowView>();
+            if (broken == "sprite")
+            {
+                var field = RowField("regular");
+                var art = field.GetValue(row);
+                art.GetType().GetField("pressed").SetValue(art, null);
+                field.SetValue(row, art);
+            }
+            else if (broken == "target")
+                layout.BottomControls.Find("MenuButton").GetComponent<Button>().targetGraphic = null;
+            else
+                Set("buttonRow", null);
+
+            var awake = typeof(SafeAreaLayout).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance);
+            var error = Assert.Throws<TargetInvocationException>(() => awake.Invoke(layout, null));
+            Assert.That(error.InnerException, Is.TypeOf<System.InvalidOperationException>());
+            Assert.That(error.InnerException.Message, Does.Contain(broken == "sprite" ? "Regular" :
+                broken == "target" ? "MenuButton" : "button row"));
+        }
+
+        private void Set(string field, Object value)
         {
             typeof(SafeAreaLayout).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(layout, value);
         }

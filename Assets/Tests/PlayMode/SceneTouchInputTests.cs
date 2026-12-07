@@ -6,6 +6,7 @@ using System.Reflection;
 using Match3.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -430,13 +431,11 @@ namespace Match3.Presentation.Tests
         }
 
         [UnityTest]
-        public IEnumerator Scene_ButtonRowUsesTheHudButtons_EdgeAligned_WithTheirStyleKept([Values(false, true)] bool compact)
+        public IEnumerator Scene_ButtonRowUsesTheHudButtons_EdgeAligned_WithTierStyle([Values(HudTier.Compact, HudTier.Regular, HudTier.Tall)] HudTier tier)
         {
             var layout = hud.GetComponentInParent<SafeAreaLayout>();
-            if (compact)
-            {
-                yield return ApplySafeArea(new Rect(0, 0, 1080, 1440));
-            }
+            yield return ApplySafeArea(tier == HudTier.Tall ? new Rect(88, 30, 904, 1860)
+                : new Rect(0, 0, 1080, tier == HudTier.Compact ? 1440 : 1920));
             var menu = Read<RectTransform>(layout, "menuButton");
             var restart = Read<RectTransform>(layout, "restartButton");
             Assert.That(menu, Is.SameAs(Read<Button>(hud, "gameplayMenuButton").transform));
@@ -457,30 +456,95 @@ namespace Match3.Presentation.Tests
             float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
             Assert.That(left.xMin, Is.EqualTo(row.xMin).Within(0.1f));
             Assert.That(right.xMax, Is.EqualTo(row.xMax).Within(0.1f));
-            HudTier tier = compact ? HudTier.Compact
-                : HudTierLayout.Select(Screen.safeArea.size / scale, layout.SideMargin);
             Assert.That((right.xMin - left.xMax) / scale, Is.EqualTo(HudTierLayout.Metrics(tier).ButtonGap).Within(0.1f));
 
             foreach (RectTransform button in new[] { menu, restart })
             {
-                var image = button.GetComponent<Image>();
-                Assert.That(image.color, Is.EqualTo(new Color(0.95f, 0.55f, 0.2f, 1f)), button.name);
+                var image = button.Find("Surface").GetComponent<Image>();
+                var shadow = button.Find("Shadow").GetComponent<Image>();
+                var control = button.GetComponent<Button>();
+                Assert.That(image.color, Is.EqualTo(Color.white), button.name);
+                Assert.That(control.targetGraphic, Is.SameAs(image));
+                Assert.That(control.navigation.mode, Is.EqualTo(Navigation.Mode.None));
+                Assert.That(image.alphaHitTestMinimumThreshold, Is.Zero);
+                Assert.That(button.GetComponentsInChildren<Graphic>().Where(g => g.raycastTarget), Is.EquivalentTo(new[] {image}));
+                Assert.That(ScreenRect(image.rectTransform), Is.EqualTo(ScreenRect(button)));
                 Assert.That(image.type, Is.EqualTo(Image.Type.Sliced), button.name);
-                Assert.That(button.GetComponent<Button>().transition, Is.EqualTo(Selectable.Transition.ColorTint), button.name);
+                Assert.That(control.transition, Is.EqualTo(Selectable.Transition.SpriteSwap), button.name);
+                Assert.That(image.sprite.name, Is.EqualTo("Normal"));
+                Assert.That(shadow.sprite.rect.height / shadow.pixelsPerUnit, Is.EqualTo(shadow.rectTransform.rect.height).Within(.01f));
+                Assert.That(image.sprite.rect.height / image.pixelsPerUnit, Is.EqualTo(button.rect.height).Within(.01f));
+                bool compact = tier == HudTier.Compact;
+                float lip = compact ? 10f : 12f;
+                float margin = compact ? 36f : 42f;
+                float drop = compact ? 12f : 14f;
+                Assert.That(shadow.rectTransform.offsetMin, Is.EqualTo(new Vector2(-margin, -margin-drop)));
+                Assert.That(shadow.rectTransform.offsetMax, Is.EqualTo(new Vector2(margin, margin-drop)));
+                Assert.That(shadow.sprite.border.x - image.sprite.border.x, Is.EqualTo(margin * 2));
+                float cap = compact ? 68f : 80f;
+                Assert.That(image.sprite.border, Is.EqualTo(new Vector4(cap, 0, cap, 0)));
+                Assert.That(shadow.sprite.border, Is.EqualTo(new Vector4(cap + margin*2, 0, cap + margin*2, 0)));
+                float size = compact ? 46f : tier == HudTier.Regular ? 50f : 52f;
                 var label = button.GetComponentInChildren<TMPro.TMP_Text>();
                 Assert.That(label.enableAutoSizing, Is.True, button.name);
                 Assert.That(label.fontSizeMin, Is.EqualTo(24f), button.name);
-                Assert.That(label.fontSizeMax, Is.EqualTo(32f), button.name);
+                Assert.That(label.fontSizeMax, Is.EqualTo(size), button.name);
+                Assert.That(label.characterSpacing, Is.EqualTo(compact ? 0f : 2f));
+                Assert.That(label.rectTransform.offsetMin, Is.EqualTo(new Vector2(0, lip)));
+                Assert.That(label.rectTransform.offsetMax, Is.EqualTo(Vector2.zero));
+                Assert.That((ScreenRect(label.rectTransform).center.y - ScreenRect(button).yMin) / scale,
+                    Is.EqualTo((button.rect.height + lip) / 2f).Within(.01f));
                 Assert.That(label.textWrappingMode, Is.EqualTo(TMPro.TextWrappingModes.NoWrap), button.name);
                 label.ForceMeshUpdate();
-                Assert.That(label.fontSize, Is.EqualTo(32f), button.name + ": full-size buttons keep the 32 u label.");
+                Assert.That(label.fontSize, Is.EqualTo(size), button.name);
+                Assert.That(label.font.name, Is.EqualTo("Fredoka-SemiBold SDF"));
+                var material = label.fontSharedMaterial;
+                Assert.That(material, Is.SameAs(menu.GetComponentInChildren<TMPro.TMP_Text>().fontSharedMaterial));
+                Assert.That(material, Is.Not.SameAs(label.font.material));
+                Assert.That(material.IsKeywordEnabled("UNDERLAY_ON"), Is.True);
+                Assert.That((Color32)material.GetColor("_UnderlayColor"), Is.EqualTo(new Color32(5,8,40,153)));
+                Assert.That(material.GetFloat("_UnderlaySoftness"), Is.Zero);
+                Assert.That(material.GetFloat("_UnderlayOffsetX"), Is.Zero);
+                float offsetAtFifty = material.GetFloat("_UnderlayOffsetY") * material.GetFloat("_GradientScale")
+                    * material.GetFloat("_ScaleRatioC") * 50 * label.font.faceInfo.scale / label.font.faceInfo.pointSize;
+                Assert.That(offsetAtFifty, Is.EqualTo(-2).Within(.01f));
+#if UNITY_EDITOR
+                if (button == restart) AssertPressedFaceShift(image.sprite, control.spriteState.pressedSprite,
+                    Mathf.RoundToInt(label.rectTransform.offsetMin.y * image.pixelsPerUnit));
+#endif
+                var events = EventSystem.current;
+                var pointer = new PointerEventData(events);
+                var rectBefore = ScreenRect(label.rectTransform);
+                control.OnPointerEnter(pointer);
+                Assert.That(image.overrideSprite, Is.SameAs(control.spriteState.highlightedSprite));
+                events.SetSelectedGameObject(control.gameObject);
+                control.OnPointerExit(pointer);
+                Assert.That(image.overrideSprite, Is.SameAs(control.spriteState.selectedSprite));
+                Assert.That(control.spriteState.selectedSprite, Is.SameAs(control.spriteState.highlightedSprite));
+                events.SetSelectedGameObject(null);
+                Assert.That(image.overrideSprite, Is.SameAs(image.sprite));
+                control.OnPointerDown(pointer);
+                Assert.That(image.overrideSprite, Is.SameAs(control.spriteState.pressedSprite));
+                control.OnPointerUp(pointer);
+                control.interactable = false;
+                Assert.That(image.overrideSprite, Is.SameAs(control.spriteState.disabledSprite));
+                control.interactable = true;
+                Assert.That(image.overrideSprite, Is.SameAs(image.sprite));
+                Assert.That(ScreenRect(label.rectTransform), Is.EqualTo(rectBefore));
+                Vector2 corner = ScreenRect(button).min + Vector2.one;
+                var hits = new List<RaycastResult>();
+                events.RaycastAll(new PointerEventData(events) {position = corner}, hits);
+                Assert.That(hits[0].gameObject, Is.SameAs(image.gameObject));
+                hits.Clear();
+                events.RaycastAll(new PointerEventData(events) {position = corner - Vector2.one * 4}, hits);
+                Assert.That(hits.Any(h => h.gameObject.transform.IsChildOf(button)), Is.False);
             }
             yield break;
         }
 
         // Labels are checked by their drawn glyph quads (the mesh TMP renders, SDF padding included), not by
         // textBounds, which follows the advance width. At the 220 u button minimum (a 544 u SafeArea) both labels
-        // keep 32 u, fit on one line and draw entirely inside their buttons.
+        // keep their Compact design size, fit on one line and draw entirely inside their buttons.
         [UnityTest]
         public IEnumerator MinimumWidthButtons_LabelsDrawInsideTheirButtons()
         {
@@ -491,7 +555,7 @@ namespace Match3.Presentation.Tests
                 RectTransform button = (RectTransform)Read<Button>(hud, field).transform;
                 Assert.That(button.rect.width, Is.EqualTo(HudTierLayout.MinButtonWidth).Within(0.001f), field);
                 var label = button.GetComponentInChildren<TMPro.TMP_Text>();
-                Assert.That(label.fontSize, Is.EqualTo(32f), field);
+                Assert.That(label.fontSize, Is.EqualTo(46f), field);
                 Assert.That(label.textInfo.lineCount, Is.EqualTo(1), field);
                 Rect quads = DrawnGlyphs(label, button);
                 Rect inside = button.rect;
@@ -503,8 +567,7 @@ namespace Match3.Presentation.Tests
         }
 
         // Below the 220 u minimum the layout is unsupported: auto-size shrinks the label on one line, but it does not
-        // guarantee the drawn text fits. At 98 u buttons (a 300 u SafeArea) "Restart" auto-sizes to about 26.8 u and
-        // its Bold glyphs end about 0.9 u past the button edge. This records that behaviour; it claims no fit.
+        // guarantee that the padded glyph quads stay within a 98 u button.
         [UnityTest]
         public IEnumerator BelowMinimumButtons_LabelsAutoSizeOnOneLine_WithoutAFitGuarantee()
         {
@@ -513,7 +576,7 @@ namespace Match3.Presentation.Tests
             var restart = (RectTransform)Read<Button>(hud, "restartButton").transform;
             Assert.That(restart.rect.width, Is.EqualTo(98f).Within(0.001f));
             var label = restart.GetComponentInChildren<TMPro.TMP_Text>();
-            Assert.That(label.fontSize, Is.InRange(24f, 31.99f), "Restart auto-sizes down, no lower than 24 u.");
+            Assert.That(label.fontSize, Is.InRange(24f, 45.99f), "Restart auto-sizes down, no lower than 24 u.");
             Assert.That(label.textInfo.lineCount, Is.EqualTo(1), "NoWrap keeps the label on one line.");
             Rect quads = DrawnGlyphs(label, restart);
             Assert.That(quads.width, Is.LessThan(restart.rect.width + 2f), "Measured overshoot stays about 1 u.");
@@ -938,6 +1001,93 @@ namespace Match3.Presentation.Tests
                 }
             }
             return RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+        }
+
+#if UNITY_EDITOR
+        private static void AssertPressedFaceShift(Sprite normal, Sprite pressed, int lipPixels)
+        {
+            Color32[] Pixels(Sprite sprite)
+            {
+                var texture = new Texture2D(2, 2);
+                try
+                {
+                    var bytes = System.IO.File.ReadAllBytes(UnityEditor.AssetDatabase.GetAssetPath(sprite));
+                    Assert.That(texture.LoadImage(bytes), Is.True);
+                    return texture.GetPixels32();
+                }
+                finally { UnityEngine.Object.DestroyImmediate(texture); }
+            }
+            var rest = Pixels(normal);
+            var down = Pixels(pressed);
+            int width = (int)normal.rect.width, height = (int)normal.rect.height;
+            Assert.That(pressed.rect.size, Is.EqualTo(normal.rect.size));
+            int middle = width / 2;
+            Assert.That(rest[middle], Is.Not.EqualTo(down[middle]), "The lip is exposed only at rest.");
+            for (int y = 0; y < height - lipPixels; y++)
+                Assert.That(down[y * width + middle], Is.EqualTo(rest[(y + lipPixels) * width + middle]), $"Face row {y}");
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator Restart_HeldAcrossTierSwitch_ClicksOnlyOnReleaseInside([Values(false, true)] bool outside)
+        {
+            yield return ApplySafeArea(new Rect(0, 0, 1080, 1440));
+            var button = Read<Button>(hud, "restartButton");
+            var surface = button.image;
+            var label = button.GetComponentInChildren<TMPro.TMP_Text>();
+            Rect original = ScreenRect(surface.rectTransform);
+            var point = new Vector2(original.center.x, original.yMax - 20);
+            var labelAtRest = ScreenRect(label.rectTransform);
+            var session = bootstrap.LevelProgress;
+            int clicks = 0;
+            button.onClick.AddListener(() => clicks++);
+            QueuePress(54, point); yield return null; yield return null;
+            var compactPressed = button.spriteState.pressedSprite;
+            Assert.That(surface.overrideSprite, Is.SameAs(compactPressed));
+            Assert.That(ScreenRect(label.rectTransform), Is.EqualTo(labelAtRest));
+            Assert.That(ScreenRect(surface.rectTransform), Is.EqualTo(original));
+
+            yield return ApplySafeArea(new Rect(0, 0, 1080, 1920));
+            Rect regular = ScreenRect(surface.rectTransform);
+            Assert.That(original.Contains(point) && regular.Contains(point), Is.True);
+            Assert.That(button.spriteState.pressedSprite, Is.Not.SameAs(compactPressed));
+            Assert.That(surface.overrideSprite, Is.SameAs(button.spriteState.pressedSprite));
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+            Assert.That(clicks, Is.Zero);
+            if (outside)
+            {
+                point = regular.max + Vector2.one * 10;
+                input.MoveTouch(54, point, queueEventOnly: true, screen: touchscreen);
+                yield return null; yield return null;
+            }
+            QueueRelease(54, point); yield return null; yield return null;
+            Assert.That(clicks, Is.EqualTo(outside ? 0 : 1));
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(session));
+            if (outside)
+            {
+                Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+                Assert.That(surface.overrideSprite, Is.SameAs(surface.sprite));
+                // A cancelled drag must also leave the control ready for the next ordinary tap.
+                QueuePress(55, regular.center); yield return null; yield return null;
+                QueueRelease(55, regular.center); yield return null; yield return null;
+                Assert.That(clicks, Is.EqualTo(1));
+                Assert.That(flow.PendingConfirmation, Is.EqualTo(ConfirmationIntent.Restart));
+                yield break;
+            }
+            Assert.That(flow.PendingConfirmation, Is.EqualTo(ConfirmationIntent.Restart));
+            var regularDisabled = button.spriteState.disabledSprite;
+            Assert.That(surface.overrideSprite, Is.SameAs(regularDisabled));
+            yield return ApplySafeArea(new Rect(88, 30, 904, 1860));
+            foreach (var control in new[] { button, Read<Button>(hud, "gameplayMenuButton") })
+            {
+                Assert.That(control.spriteState.disabledSprite, Is.Not.SameAs(regularDisabled));
+                Assert.That(control.image.overrideSprite, Is.SameAs(control.spriteState.disabledSprite));
+            }
+            Assert.That(flow.CancelConfirmation(), Is.True);
+            yield return null;
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+            Assert.That(surface.overrideSprite, Is.Not.SameAs(button.spriteState.disabledSprite));
+            Assert.That(clicks, Is.EqualTo(1));
         }
 
         private void QueuePress(int id, Vector2 position)
