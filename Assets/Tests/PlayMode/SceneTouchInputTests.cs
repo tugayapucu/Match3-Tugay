@@ -337,6 +337,69 @@ namespace Match3.Presentation.Tests
             AssertCameraFitAndPicking();
         }
 
+        [Test]
+        public void GameplayBackground_UsesBoardCameraAndCannotReceiveInput()
+        {
+            var background = scene.GetRootGameObjects().Single(root => root.name == "GameplayBackgroundCanvas");
+            var canvas = background.GetComponent<Canvas>();
+            var image = background.GetComponentInChildren<RawImage>();
+            var fitter = image.GetComponent<AspectRatioFitter>();
+            Assert.That(canvas.isRootCanvas, Is.True);
+            Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
+            Assert.That(canvas.worldCamera, Is.SameAs(inputCamera));
+            Assert.That(canvas.planeDistance, Is.EqualTo(25f));
+            Assert.That(canvas.sortingLayerName, Is.EqualTo("Default"));
+            Assert.That(canvas.sortingOrder, Is.EqualTo(-100));
+            Assert.That(hud.GetComponentInParent<Canvas>().renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+            Assert.That(image.rectTransform.parent, Is.SameAs(canvas.transform));
+            Assert.That(image.rectTransform.pivot, Is.EqualTo(new Vector2(0.5f, 1f)));
+            Assert.That(image.uvRect, Is.EqualTo(new Rect(0, 0, 1, 1)));
+            Assert.That(fitter.aspectMode, Is.EqualTo(AspectRatioFitter.AspectMode.EnvelopeParent));
+            var texture = (Texture2D)image.texture;
+            Assert.That(new Vector2Int(texture.width, texture.height), Is.EqualTo(new Vector2Int(720, 1560)));
+            Assert.That(fitter.aspectRatio, Is.EqualTo((float)texture.width / texture.height).Within(0.00001f));
+            Assert.That(background.GetComponentsInChildren<BaseRaycaster>(true), Is.Empty);
+            Assert.That(background.GetComponentsInChildren<Collider>(true), Is.Empty);
+            Assert.That(background.GetComponentsInChildren<Collider2D>(true), Is.Empty);
+            Assert.That(background.GetComponentsInChildren<Graphic>(true).Any(graphic => graphic.raycastTarget), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator GameplayBackground_FillsViewportAndKeepsPickingWithAsymmetricInsets()
+        {
+            var background = scene.GetRootGameObjects().Single(root => root.name == "GameplayBackgroundCanvas");
+            var image = background.GetComponentInChildren<RawImage>();
+            var before = BackgroundScreenRect(image.rectTransform);
+            float scale = Mathf.Max(Screen.width / 720f, Screen.height / 1560f);
+            Assert.That(before.width, Is.EqualTo(720f * scale).Within(0.1f));
+            Assert.That(before.height, Is.EqualTo(1560f * scale).Within(0.1f));
+            Assert.That(before.center.x, Is.EqualTo(Screen.width * 0.5f).Within(0.1f));
+            Assert.That(before.yMax, Is.EqualTo(Screen.height).Within(0.1f));
+            AssertCameraFitAndPicking();
+
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            var canvas = layout.GetComponentInParent<Canvas>();
+            layout.enabled = false;
+            layout.ApplyLayout(new Rect(30f, 20f, Screen.width - 70f, Screen.height - 90f),
+                new Vector2Int(Screen.width, Screen.height), canvas.scaleFactor);
+            yield return null;
+            yield return null;
+
+            var after = BackgroundScreenRect(image.rectTransform);
+            Assert.That(Vector2.Distance(after.min, before.min), Is.LessThan(0.1f));
+            Assert.That(Vector2.Distance(after.max, before.max), Is.LessThan(0.1f));
+            AssertCameraFitAndPicking();
+        }
+
+        private Rect BackgroundScreenRect(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            Vector2 lower = RectTransformUtility.WorldToScreenPoint(inputCamera, corners[0]);
+            Vector2 upper = RectTransformUtility.WorldToScreenPoint(inputCamera, corners[2]);
+            return Rect.MinMaxRect(lower.x, lower.y, upper.x, upper.y);
+        }
+
         [UnityTest]
         public IEnumerator CameraFit_UpdatesAfterAnAsymmetricSafeAreaChange()
         {
