@@ -209,6 +209,7 @@ Avoid confusion with the existing selection brackets and **Nova Gem corner brack
    - signing fields cleared afterwards; the **human closes Unity before** the four known build-noise files are restored; readback after reopening.
 3. **Immediately before the Internal rollout**, record the S23's current saved progression as seen in the app (menu label Play / Continue / Play Again and, where shown, the level), with a screenshot, so the in-place update can be checked against it.
 4. **Human-approved Internal upload and rollout**, then an **in-place Google Play update** on the S23. Verify installer/signature, save persistence, launch, menu, board input, confirm/Back, outcomes, level flow, privacy link, and any new cues or sounds. Use the guarded foreground/one-action/screenshot procedure.
+   - Inspect the space background on the S23 OLED for gradient banding, star sampling and gem contrast. In settled gameplay, repeat the Restart tap and Cancel cycle at least ten times, including after a move has settled. Verify one Confirmation per deliberate tap and record any missed or delayed responses.
 5. **Internal validation of code 5 takes priority over a pre-launch report.** Do not upload straight to Closed to obtain one; record whether the Internal upload produces a report.
 6. If fixes are necessary after code 5 is uploaded, assign a **new** versionCode (6+) and repeat verification; never reuse a consumed code.
 7. Only after Internal approval, the human may separately authorize promoting the **same verified AAB** to Closed from the library; expect another review. Existing tester opt-ins normally persist across updates. Reevaluate Data safety, the privacy policy and store listing accuracy whenever runtime, stored data, assets, SDKs or manifest meaningfully change.
@@ -1081,6 +1082,67 @@ Mode to keep time advancing while Unity lacked OS focus. The setting was
 restored to its original false value and checked again after the suites.
 This temporary Editor setting change lacked explicit prior approval. Obtain
 prior approval for future temporary Editor setting changes.
+
+## 18.2 Steps 9.1–9.2 — Gameplay space background (2026-12-08)
+
+The human accepted the single Tall-based 720×1560 texture after independent
+review of the six offline profiles. The short-screen crop keeps the violet
+glow and the faint blue wash at the bottom. Keep the two sparse star layers,
+deterministic dither and top-anchored cover fit. The tracked generator and
+approved import regenerate byte for byte. Source hashes and the generation
+command are in `Docs/Art/README.md`.
+
+`SampleScene` adds `GameplayBackgroundCanvas`, Screen Space–Camera with
+Main Camera, plane distance 25, Default sorting layer and order −100.
+Its RawImage uses a top-centered pivot and Envelope Parent at 720/1560.
+It has no raycast target, raycaster or collider. There is no runtime
+background script or tie to HUD tiers or SafeArea. Unity initially
+refreshed the Regular HUD prefab layout overrides and two TMP color caches.
+The existing scene objects were restored byte for byte from the pre-edit
+snapshot, leaving eight new serialization documents and one SceneRoots
+entry. Two blank fields retain Unity's serialized trailing space.
+
+The Android-target Editor imports the texture at native size as
+`RGBA32 / R8G8B8A8_SRGB`, with one mip and 4.28 MiB of raw texel storage.
+The initial Unity captures cover full Game views at 1080×1200,
+1080×1920 and 1080×2340, plus Playing, Restart Confirmation,
+fixture-driven Won and Main Menu on 1080×2340 with synthetic
+SafeArea (60, 70, 940, 2170). The viewport is fully covered behind the
+board and HUD. The modal cards and their raycast hits stayed above the
+dimmers. The menu's opaque background still covers the full render.
+Blue and purple gem edges were clear in the native crops.
+
+All channels in the 12 sampled gradient columns were within one 8-bit
+level of the scaled source. The longest single RGB triplet run at
+Regular x=8 was 20 px in both. The Editor allocated B10G11R11_UFloatPack32
+camera color attachments and an R8G8B8A8_SRGB Game view target. The
+native comparison showed no objectionable banding. Render settings
+were preserved. Physical S23 validation remains in 18.5.
+
+Step 9.2 adds two scene tests for the background's rendering and input
+configuration, and its viewport fit and board picking across a SafeArea
+change. The final focused run passed 146/146. Full EditMode passed 823/823
+and full PlayMode passed 477 (475 + 2), with three expected timing skips
+and zero failures. Two earlier focused runs each passed 145/146. In the
+failing Restart cases, `(Restart,True)` and `(Restart,False)`, the game was
+still in Playing at the post-release assertion. All four Confirmation
+cases passed in isolation, in the full suite and in the final focused
+run. Five further independent class runs passed 245/245 tests in total,
+including 10/10 Restart executions, with the two background tests directly
+preceding Restart on each run. The cause remains unconfirmed and the
+WatchList records the trigger for proposing a controlled comparison
+against `ba282de`. Both initial results and all diagnostic logs are
+retained. The previously tracked runner errors did not recur.
+
+Android/1080×1920 was restored before full regression.
+The four temporary presets and isolated capture key were removed.
+SampleScene was left clean and idle, normal progression still read 1,
+and Run In Background remained off. Evidence is in
+`Builds/Validation/Phase18Step2/step9_2/` (ignored). Claude completed
+independent integration and diagnostic reviews. The Step 9.2 integration
+and the seven initial captures were accepted for local commit. Final
+background visual validation belongs to Step 9.3. The board panel
+remains a separate step.
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
