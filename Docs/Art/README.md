@@ -1,5 +1,45 @@
 # Art Provenance
 
+## Phase 18 — Gameplay space background
+
+`Assets/Art/Backgrounds/GameplayBackground.png` is the single approved
+720×1560 opaque sRGB background. It uses the B4-A Final Polish v3 Tall
+composition across all screen shapes. Compact keeps the brighter violet
+area created by the top-anchored crop. The broad blue wash and both sparse
+star layers come from the frozen Tall CSS.
+
+| Frozen source in `Builds/Validation/Phase18Step2/design_final/` | SHA-256 |
+| --- | --- |
+| `Galaxplode B4-A Final Polish.dc.html` (Tall and Compact) | `902ea9b617ab336b41e30319582dc05b3da6d24284de3083c450f3b5b0b1e9e6` |
+| `RegularScreen.dc.html` (comparison) | `0c79a31ffe3d5a869bde972b2ace31e586ede4d792a7a6b46054e5cb30db900b` |
+| `handoff/B4A_Visual_Spec.md` | `22e6eb72f997b4f6ed9a7620fe4721c42183c775fa1e93ac5177e5f9ae60bc1c` |
+
+Run the standard-library generator from the repository root:
+
+```powershell
+python -I Docs/Art/GenerateSpaceBackground.py Assets/Art/Backgrounds/GameplayBackground.png
+```
+
+The original runs used Python 3.12.10 and zlib 1.3.1. ChatGPT independently
+regenerated the approved PNG with Python 3.13.5, then repeated the byte-for-byte
+verification from the supplied Step 9.1 ZIP. The gradient uses
+`#131B54 → #0C1240 → #070A26` at 0%, 46% and 100%. The `#685CEB` glow
+peaks at 24% at (50%, 9%) and the `#3860EB` wash peaks at 12% at
+(50%, 60%). Star tiles are 360×420 and 610×530 design units with the
+frozen offsets and opacities. Four-by-four subpixel sampling softens
+star edges. A fixed coordinate hash adds the same ±0.5-level offset
+to all three channels before 8-bit quantization.
+
+Output SHA-256 is
+`ec2608311510424aa4f4999f33e2ed56764e0faa67ecaf5557e6e87c246c00c6`
+(455,747 bytes). Step 9.2 independently regenerated the imported PNG
+byte for byte. The importer uses Default / 2D, sRGB, NPOT None, Clamp,
+Bilinear, no alpha, no mipmaps, CPU readback or compression, and a
+2048 maximum. The Android override imports the texture at 720×1560
+RGBA32 (`R8G8B8A8_SRGB`), one mip level, 4.28 MiB of raw texel storage.
+The 9.1 artwork comparisons and 9.2 integration captures are in
+`Builds/Validation/Phase18Step2/step9_1/` and `step9_2/` (ignored).
+
 ## Phase 18 — Shared gameplay button sprites
 
 `GenerateHudSprites.py --buttons --tier compact|regular|tall` writes one tier
