@@ -1035,6 +1035,53 @@ run was observed and left in place. Evidence, including the test XML, scene delt
 captures, `press-release-native.png` and `pixels.txt`, is in
 `Builds/Validation/Phase18Step2/step8_2/` (ignored).
 
+## 18.2 Step 8.3 result — Shared gameplay button validation (2026-12-08)
+
+Claude completed the independent review with no blocking findings. The human
+accepted the existing disabled palette, full-brightness labels and Sprite
+Swap transitions. Keep the current texture imports. Physical S23 gameplay and
+button-transition verification remains in Phase 18.5.
+
+Eight Linear-color-space captures and native crops are indexed in
+`Builds/Validation/Phase18Step2/step8_3/README.md` (ignored). Regular at actual
+720×1280 shows Normal, Highlighted (Editor mouse only), Disabled during a real
+cascade and Disabled beneath Restart Confirmation. Tall at actual 1080×2340
+with synthetic SafeArea (60, 70, 940, 2170) shows Normal and Disabled beneath a
+fixture-driven Won outcome. Compact at actual 1080×1920 with synthetic
+SafeArea (268, 0, 544, 1920) shows Normal and Disabled beneath Restart
+Confirmation with 220 u buttons.
+
+Three real swaps spent three moves and increased the score from 0 to 2400.
+Each disabled period lasted about 1.01, 1.42 or 1.02 seconds. The 20 Normal and
+50 Disabled row crops were byte-identical within each state. The production
+input controller signals busy when the swap starts and clears it after the
+board settles, with no busy-state toggles during cascades. The sampled face
+changed from #2A317E to #232747 during play and the label sample stayed #E8ECFF.
+Both labels remained readable under the dimmers, the modal controls received
+the top raycast hits and attempts to click the disabled row took no action.
+Cancel restored gameplay and the Outcome Menu returned to Main Menu.
+
+At 220 u both labels fit on one line and the sliced caps showed no open seams.
+The centred rows kept the shadow rectangles within the tested SafeAreas.
+The closest side clearances were 92 px for Regular, 48 px for Tall and
+0 px for Compact. Minor pixel stepping at the curved button corners was
+visible at 720 px and is recorded in `Docs/KnownIssues/WatchList.md`.
+Step 8.2 supplies the accepted press displacement, stationary label and
+rectangular hit-area evidence.
+
+Focused PlayMode passed 144/144. Full EditMode passed 823/823 and full PlayMode
+passed 475 with three expected timing skips and zero failures. The recorded
+Input System and Test Framework interruptions did not recur. Both full suites
+ran after Android/1080×1920 was restored. The four temporary presets and
+isolated capture key were removed. SampleScene was left clean and idle and
+normal progression still read 1. The validation produced no tracked changes.
+
+During the live capture, Codex temporarily enabled Run In Background in Play
+Mode to keep time advancing while Unity lacked OS focus. The setting was
+restored to its original false value and checked again after the suites.
+This temporary Editor setting change lacked explicit prior approval. Obtain
+prior approval for future temporary Editor setting changes.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
