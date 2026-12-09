@@ -1144,6 +1144,31 @@ and the seven initial captures were accepted for local commit. Final
 background visual validation belongs to Step 9.3. The board panel
 remains a separate step.
 
+## 18.2 Step 9.3 result — Space background visual acceptance (2026-12-09)
+
+Claude completed the independent review with no findings, and the human
+accepted Step 9. The actual Unity Playing capture at 720×1280 used the
+full SafeArea. The top 1,280 rows of the texture filled the viewport at
+native 1:1 sampling, with the bottom 280 rows cropped. The Regular HUD
+was active at 440 Canvas units, and the fitted board cells measured 80 px.
+The native crops showed clear blue and purple gem edges and subdued stars.
+
+All 2,415 exposed gradient pixels matched the source exactly. The longest
+identical-color runs were 9–10 px with dithering and 65–122 px in the
+undithered control. The native star crop matched 44,159 of 44,160 pixels,
+with a one-level channel difference in the remaining pixel. Keep the
+single texture, top-anchored cover fit, deterministic dither, import and
+render settings. Physical S23 OLED validation remains in Phase 18.5.
+
+The temporary Game view preset and fixture key were removed. SampleScene
+was clean and idle at Android/1080×1920, normal progression still read 1,
+and Run In Background stayed off. Interaction Mode and idle-time
+preferences were unchanged. The validation left production files
+untouched and reused the accepted 823 EditMode and 477 PlayMode passes,
+three expected skips and zero failures. Evidence is in
+`Builds/Validation/Phase18Step2/step9_3/` (ignored). The Restart WatchList
+trigger and Phase 18.5 repeated Restart verification remain in effect.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
