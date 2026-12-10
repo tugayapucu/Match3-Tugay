@@ -1169,6 +1169,50 @@ three expected skips and zero failures. Evidence is in
 `Builds/Validation/Phase18Step2/step9_3/` (ignored). The Restart WatchList
 trigger and Phase 18.5 repeated Restart verification remain in effect.
 
+## 18.2 Step 10.2 result — Board panel integration (2026-12-11)
+
+Claude completed the independent review with no blocking findings. The
+human accepted the shared sRGB artwork, current import settings and
+Linear-space rendering, including the Compact resampling difference and
+the measured HUD overhangs. The production generator reproduced the
+approved PNG byte for byte. Source hashes, toolchain and import details
+are documented in [art provenance](../Art/README.md). The Android Editor
+read back 1368×1368 RGBA32, one base mip, 120 PPU and a centered pivot.
+The raw texture payload is 7.14 MiB.
+
+SampleScene adds one BoardPanel GameObject with a Transform and
+SpriteRenderer under GameRoot. It uses the existing Sprite-Unlit-Default
+material on the Default layer at order −10, between the gameplay
+background and the gems. The checker spans eight cells and the shell
+spans 8.4 cells. The camera still fits an 8.2-cell envelope. The staged
+scene comparison confirmed three new YAML documents and one child
+reference. Existing HUD documents matched byte for byte.
+
+Actual Unity Playing captures cover Compact 1080×1200, Regular
+1080×1920 and Tall 1080×2340, plus synthetic Tall and Regular SafeAreas
+(60, 70, 940, 2170) and (120, 70, 880, 2170) at 1080×2340. The inset
+HUD overhangs measure 1.71 u and 2.44 u per side respectively. Native
+crops show aligned underlays, visible gem edges and continuous rounded
+borders. The Compact upper shell differs from the offline preview by
+1.31 RGB levels per channel on average. With the panel toggled in
+Compact, the sampled HUD changed by at most two channel levels and the
+sampled Menu button face matched exactly. Confirmation and Outcome
+dimmed the panel and their buttons received the first raycasts.
+
+Focused validation passed 1/1 import test and 7/7 scene tests. Full
+EditMode passed 824 (823 + 1) and full PlayMode passed 479 (477 + 2),
+with three expected timing skips and zero failures. The Restart
+confirmation assertion passed in both relevant runs. The WatchList
+issue remains open with its existing recurrence trigger.
+
+SampleScene was left idle and clean at Android/1080×1920, with Run In
+Background off. All temporary presets and the fixture key were removed,
+and normal progression remained 1. The capture sheet, native crops,
+measurements, test XML and implementation diff are in
+`Builds/Validation/Phase18Step2/step10_2/` (ignored). Final validation
+awaits the Step 10.3 review gate. Physical S23 validation remains in
+Phase 18.5, and performance profiling remains in its scheduled phase.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
