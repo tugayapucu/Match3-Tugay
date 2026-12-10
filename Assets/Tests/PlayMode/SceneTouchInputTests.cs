@@ -391,6 +391,69 @@ namespace Match3.Presentation.Tests
             AssertCameraFitAndPicking();
         }
 
+        [Test]
+        public void BoardPanel_SortsBetweenBackgroundAndGems_AndHasNoInputComponents()
+        {
+            var gameRoot = scene.GetRootGameObjects().Single(root => root.name == "GameRoot");
+            var panel = gameRoot.transform.Find("BoardPanel");
+            Assert.That(panel, Is.Not.Null);
+            Assert.That(gameRoot.transform.Find("BoardRoot"), Is.Not.Null);
+            Assert.That(panel.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(panel.localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(panel.localScale, Is.EqualTo(Vector3.one));
+            Assert.That(panel.childCount, Is.Zero);
+            Assert.That(panel.GetComponents<Component>().Select(component => component.GetType()),
+                Is.EquivalentTo(new[] { typeof(Transform), typeof(SpriteRenderer) }));
+
+            var renderer = panel.GetComponent<SpriteRenderer>();
+            Assert.That(renderer.enabled, Is.True);
+            Assert.That(renderer.sprite.name, Is.EqualTo("BoardPanel"));
+            Assert.That(renderer.sharedMaterial.name, Is.EqualTo("Sprite-Unlit-Default"));
+            Assert.That(renderer.sortingLayerName, Is.EqualTo("Default"));
+            Assert.That(renderer.sortingOrder, Is.EqualTo(-10));
+            var background = scene.GetRootGameObjects().Single(root => root.name == "GameplayBackgroundCanvas").GetComponent<Canvas>();
+            Assert.That(background.sortingLayerID, Is.EqualTo(renderer.sortingLayerID));
+            Assert.That(background.sortingOrder, Is.LessThan(renderer.sortingOrder));
+            foreach (var gem in gameRoot.transform.Find("BoardRoot").GetComponentsInChildren<SpriteRenderer>())
+            {
+                Assert.That(gem.sortingLayerID, Is.EqualTo(renderer.sortingLayerID));
+                Assert.That(gem.sortingOrder, Is.GreaterThan(renderer.sortingOrder));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BoardPanel_KeepsCheckerAndShellAligned_AfterAsymmetricInsets()
+        {
+            var panel = scene.GetRootGameObjects().Single(root => root.name == "GameRoot")
+                .transform.Find("BoardPanel").GetComponent<SpriteRenderer>();
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            AssertPanelGeometryAndPicking(panel);
+
+            layout.enabled = false;
+            layout.ApplyLayout(new Rect(30f, 20f, Screen.width - 70f, Screen.height - 90f),
+                new Vector2Int(Screen.width, Screen.height), layout.GetComponentInParent<Canvas>().scaleFactor);
+            yield return null;
+            yield return null;
+            AssertPanelGeometryAndPicking(panel);
+        }
+
+        private void AssertPanelGeometryAndPicking(SpriteRenderer panel)
+        {
+            AssertCameraFitAndPicking();
+            Vector3 first = boardView.GetTileView(new GridPosition(0, 0)).transform.position;
+            Vector3 last = boardView.GetTileView(new GridPosition(7, 7)).transform.position;
+            Assert.That(Vector2.Distance(panel.bounds.center, (first + last) / 2f), Is.LessThan(0.001f));
+            float cell = Mathf.Abs(inputCamera.WorldToScreenPoint(first + Vector3.right).x -
+                inputCamera.WorldToScreenPoint(first).x);
+            float spriteWidth = inputCamera.WorldToScreenPoint(panel.bounds.max).x -
+                inputCamera.WorldToScreenPoint(panel.bounds.min).x;
+            Assert.That(spriteWidth * (960f / 1368f), Is.EqualTo(8f * cell).Within(0.1f));
+            Assert.That(spriteWidth * (1008f / 1368f), Is.EqualTo(8.4f * cell).Within(0.1f));
+            Vector2 extent = (Vector2)(last - first);
+            Assert.That(Mathf.Abs(extent.x), Is.EqualTo(7f).Within(0.001f));
+            Assert.That(Mathf.Abs(extent.y), Is.EqualTo(7f).Within(0.001f));
+        }
+
         private Rect BackgroundScreenRect(RectTransform rect)
         {
             var corners = new Vector3[4];
