@@ -284,6 +284,25 @@ Raw captures stay ignored under `Builds/Validation/Phase17ReleaseC/`.
 
 Play AI asset declaration (human, 2026-11-21): the Play icon, the feature graphic and all four screenshots are labelled AI-generated in the listing, because they show or are built from the AI-assisted Phase 11 tile art. The composition and captures themselves involve no image generation.
 
+## Phase 18.2 — Board panel
+
+`Assets/Art/Board/BoardPanel.png` is the approved Step 10.1 sRGB revision of the shared panel. The generator blends the shell, checker, underlays, border, shadow and halo internally in sRGB and writes a straight-alpha PNG. Unity decodes the sRGB texture and blends the completed panel over the scene in Linear color space.
+
+The 1368×1368 canvas is centered at (684, 684). At 120 pixels per unit, the 960×960 px checker covers eight cells and the 1008×1008 px shell covers 8.4 cells. Each shell edge adds 24 px beyond the checker. The post-bake transparent guard is 94 px on the left, top and right and 85 px on the bottom. The original linear bake and both frozen-style preview references remain in the ignored `Builds/Validation/Phase18Step2/step10_1/` folder.
+
+Run `python -I Docs/Art/GenerateBoardPanel.py Builds/Validation/Phase18Step2/step10_2/regenerated.png` from the repository root. Step 10.2 reproduced and imported the approved file byte for byte using CPython 3.12.10 x64 and zlib 1.3.1.
+
+| File | SHA-256 |
+| --- | --- |
+| Imported BoardPanel.png | `8e8cbedbd139c9b59c83dd5497627f185cc9570fbcbb63194acec8a7cbdc8f2f` |
+| [GenerateBoardPanel.py](GenerateBoardPanel.py) | `43545d690211f2ce1ab5d4b212e395e80e343d44581627cbf61058db3efaeec2` |
+| [GenerateHudSprites.py](GenerateHudSprites.py), shared blur | `03f811e5801da5a689f3d863f89f65424d8efb87b44d37b255bcfc2fbc51f171` |
+| Frozen B4-A Final Polish v3 HTML | `902ea9b617ab336b41e30319582dc05b3da6d24284de3083c450f3b5b0b1e9e6` |
+| Frozen RegularScreen HTML | `0c79a31ffe3d5a869bde972b2ace31e586ede4d792a7a6b46054e5cb30db900b` |
+| Frozen B4-A visual spec | `22e6eb72f997b4f6ed9a7620fe4721c42183c775fa1e93ac5177e5f9ae60bc1c` |
+
+Unity imports it as a Single Sprite with a Full Rect mesh, centered pivot, 120 PPU, sRGB, NPOT None, Clamp and Bilinear. Android overrides the format to uncompressed RGBA32 with a 2048 px maximum. The Android-target Editor readback reported 1368×1368, RGBA32 (`R8G8B8A8_SRGB`), one mip level, no CPU readback and zero fallback physics shapes. The raw texture payload is 7,485,696 bytes (7.14 MiB).
+
 ## Phase 15 — Selection highlight
 
 `Assets/Art/Tiles/PrismaticEnergy/SelectionHighlight.png` is original geometric artwork made for this project. It uses no reference images, external artwork or third-party assets. Its reproducible source is [GenerateSelectionHighlight.py](GenerateSelectionHighlight.py), using only Python's standard library; run `python Docs/Art/GenerateSelectionHighlight.py` from the repository root.
