@@ -1213,6 +1213,45 @@ measurements, test XML and implementation diff are in
 awaits the Step 10.3 review gate. Physical S23 validation remains in
 Phase 18.5, and performance profiling remains in its scheduled phase.
 
+## 18.2 Step 10.3 result — Board panel visual acceptance (2026-12-11)
+
+Claude completed the independent review of the validation evidence with
+no blocking findings, and the human accepted Step 10. Keep the single
+shared sRGB panel sprite, its shadow and halo, and the current import
+settings. The documented asymmetric-inset HUD overhangs are accepted.
+No additional sprites, mipmaps or runtime dependencies are introduced.
+
+Codex captured a matched pair of actual Unity Playing frames at 720×1280
+from one paused Level 1 session with the full SafeArea, toggling only the
+live BoardPanel SpriteRenderer. The capture refused to write the second
+frame unless the camera, SafeArea, HUD rect, Canvas scale, background,
+moves remaining and every gem's sprite, position, scale and color matched
+the first. The Regular HUD was active at 440 Canvas units with a Canvas
+scale of 2/3. Cells measured 80 px, so the panel sprite rendered at 0.667
+scale (912 px). The 8.4-cell shell and the Regular HUD both measured
+672 px wide, spanning x = 24 to 696 px on the same centerline.
+
+Claude's independent pixel comparison found 370,359 of 921,600 pixels
+changed by the toggle, all within image rows 332–1109. The HUD and both
+gameplay buttons lie outside those rows and matched exactly. Brightness
+profiles across each shell edge were constant along its length, with a
+one-pixel border line on the left, right and bottom and a heavier top
+edge from the 2 px inner highlight. An 8× nearest-neighbor view of all
+four corners showed smooth arcs of even thickness. The underlays sit
+centered beneath the gems at 80 px intervals, blue and purple gem edges
+stay clear, the shadow and halo remain subdued, and the panel visibly
+separates the board from the starfield.
+
+Cleanup removed the temporary preset and fixture key. The renderer
+returned to enabled, normal progression read 1, and SampleScene was
+clean and idle at Android/1080×1920 with Run In Background off. No
+production files changed. The validation reused the accepted 824
+EditMode and 479 PlayMode passes, three expected timing skips and zero
+failures. Evidence is in `Builds/Validation/Phase18Step2/step10_3/`
+(ignored). The Restart WatchList issue and its recurrence trigger remain
+active. Physical S23 validation remains in Phase 18.5, and performance
+profiling remains in Phase 19. Step 10 is closed.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
