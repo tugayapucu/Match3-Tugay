@@ -1176,10 +1176,10 @@ human technically accepted and approved for commit the shared sRGB
 artwork, current import settings and Linear-space rendering, including
 the Compact resampling difference and measured HUD overhangs. Personal
 human inspection of the captures is unconfirmed. The production generator
-reproduced the approved PNG byte for byte. Source hashes, toolchain and import details
-are documented in [art provenance](../Art/README.md). The Android Editor
-read back 1368×1368 RGBA32, one base mip, 120 PPU and a centered pivot.
-The raw texture payload is 7.14 MiB.
+reproduced the approved PNG byte for byte. Source hashes, toolchain and
+import details are documented in [art provenance](../Art/README.md). The
+Android Editor read back 1368×1368 RGBA32, one base mip, 120 PPU and a
+centered pivot. The raw texture payload is 7.14 MiB.
 
 SampleScene adds one BoardPanel GameObject with a Transform and
 SpriteRenderer under GameRoot. It uses the existing Sprite-Unlit-Default
@@ -1359,6 +1359,64 @@ belong to Step 11.3. Physical touch-target assessment remains in Phase
 19. Review the store listing for accuracy before Closed Testing promotion.
 
 Commits `9f69376` (scene) and `7877236` (tests).
+
+## 18.2 Step 11.3 result — Remaining screens validation (2026-12-12)
+
+Claude independently reviewed the visual and test evidence with no
+blocking findings. The human accepted that review and technically
+accepted Step 11. Personal human inspection of the captures is
+unconfirmed. The final smoke pass used the actual Unity Game view at
+Android/1080×1920 with the full SafeArea and reused the constrained
+layout evidence from Steps 11.1 and 11.2.
+
+The four frames show Main Menu, Playing, Restart Confirmation and
+Playing after Cancel. Play, Restart and Cancel each displayed pressed
+art and acted on release through normal touchscreen input simulation.
+The 640×440 u card sat above a full-screen dimmer, which intercepted a
+tap over a valid cell outside the card. Board selection, moves, score
+and progression remained unchanged. The two Playing frames were
+pixel-identical. Fredoka text fit on one line, and the button styling
+and card surfaces matched the accepted presentation. Both views used
+the same top-anchored starfield cover rectangle. There was no visible
+shift, and the maximum difference across 17,280 exposed edge pixels
+was two RGB levels per channel.
+
+**Validation tooling observation.** Two paused capture attempts
+stopped before Play release because the injected press did not reach
+the UI. The first found the Game view unfocused. A foreground guard
+blocked a separate launch attempt while Unity was out of focus. The
+second paused attempt reproduced the symptom with focus confirmed and
+recorded the Input System in its Editor update. The replacement smoke
+pass succeeded with the Game view focused and Play Mode unpaused. Editor
+settings stayed unchanged and Run In Background remained off. The
+evidence is preserved in `unfocused-attempt/`, `focused-paused-attempt/`,
+`foreground-guard.json` and `focused-paused-input.json` under the step
+folder. Any common cause with the Restart or Input System WatchList
+issues remains unconfirmed.
+
+**Final regression.** Both full suites ran once at Android/1080×1920.
+EditMode passed 824 and PlayMode passed 491, with zero failures and three
+expected PlayMode frame-rate timing skips at 30, 60 and 120 fps. The
+twelve net additions since Step 10 are six Step 11.1 cases (one modal
+card styling case and five modal text cases) and six Step 11.2 cases
+(three button-layout cases, two starfield cases and one net case from
+expanding the title test). Both Restart parameter cases passed. The
+[WatchList](../KnownIssues/WatchList.md) remains open with the existing
+recurrence trigger and proposed comparison against `ba282de`.
+
+**Touch-target interpretation.** At the recorded S23 logical density
+of 480 dpi and Canvas scale 1, the 136 u menu button height corresponds
+to about 45.3 dp (136 × 160 ÷ 480). Android's 48 dp recommendation is
+higher. The existing 128 u Privacy Policy assertion remains the
+project's layout floor. Physical accessibility assessment remains in
+Phase 18.3 and physical S23 verification in Phase 18.5.
+
+Cleanup verified SampleScene clean and idle at Android/1080×1920, with
+the original Game view preset and no temporary presets. The fixture key
+and virtual touchscreen were absent, normal progression remained 1,
+and the Console contained no errors. The captures, runtime trace,
+pixel comparison, test XML, case delta and cleanup readbacks are in
+`Builds/Validation/Phase18Step2/step11_3/` (ignored). Step 11 is closed.
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
