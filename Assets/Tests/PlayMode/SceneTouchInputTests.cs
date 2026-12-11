@@ -135,14 +135,17 @@ namespace Match3.Presentation.Tests
             Assert.That(menu.gameObject.activeSelf || controls.activeSelf, Is.False);
         }
 
+        // Step 11.2: Fredoka SemiBold in the ink colour, auto-sized up to 96 u. It renders at 96 where the 800 u box fits,
+        // and shrinks on one line, with every glyph inside its box, in the narrow 700 u SafeArea.
         [UnityTest]
-        public IEnumerator MainMenu_Title_ReadsGalaxplode_OnOneLine_WithoutOverflow()
+        public IEnumerator MainMenu_Title_ReadsGalaxplode_OnOneLine_WithoutOverflow([Values(false, true)] bool narrow)
         {
             Assert.That(flow.ReturnToMenu(), Is.True);
             Assert.That(flow.Confirm(), Is.True);
             var menu = Read<MainMenuView>(flow, "mainMenu");
             var controls = Read<GameObject>(menu, "controls");
             yield return null;
+            if (narrow) yield return ApplyCenteredSafeArea(700f);
             Assert.That(controls.activeInHierarchy, Is.True);
             Transform titleTransform = controls.transform.Find("Title");
             Assert.That(titleTransform, Is.Not.Null);
@@ -161,6 +164,197 @@ namespace Match3.Presentation.Tests
             Rect safeRect = ScreenRect(hud.GetComponentInParent<SafeAreaLayout>().SafeAreaRoot);
             Rect titleRect = ScreenRect(title.rectTransform);
             Assert.That(safeRect.Contains(titleRect.min) && safeRect.Contains(titleRect.max), Is.True);
+
+            Assert.That(title.font.name, Is.EqualTo("Fredoka-SemiBold SDF"));
+            Assert.That(title.fontSharedMaterial, Is.SameAs(title.font.material));
+            Assert.That(title.fontStyle, Is.EqualTo(TMPro.FontStyles.Normal));
+            Assert.That((Color32)title.color, Is.EqualTo(new Color32(244, 246, 255, 255)));
+            Assert.That(title.enableAutoSizing, Is.True);
+            Assert.That(title.fontSizeMax, Is.EqualTo(96f));
+            if (narrow)
+            {
+                Assert.That(title.rectTransform.rect.width, Is.LessThan(800f), "The narrow SafeArea must constrain the title box.");
+                Assert.That(title.fontSize, Is.InRange(title.fontSizeMin, 96f));
+            }
+            else Assert.That(title.fontSize, Is.EqualTo(96f), "96 u fits the full 800 u box.");
+            Rect box = title.rectTransform.rect;
+            TMPro.TMP_TextInfo info = title.textInfo;
+            for (int i = 0; i < info.characterCount; i++)
+            {
+                TMPro.TMP_CharacterInfo character = info.characterInfo[i];
+                Assert.That(character.vertex_BL.position.x >= box.xMin && character.vertex_TR.position.x <= box.xMax
+                    && character.vertex_BL.position.y >= box.yMin && character.vertex_TR.position.y <= box.yMax,
+                    Is.True, $"Glyph {i} is clipped by the title box.");
+            }
+        }
+
+        // Step 11.2: Play and Privacy Policy reuse the Regular gameplay button art at its native 480×136 u size, with
+        // Sprite Swap states, a stationary label and the face as the only, rectangular, raycast target. Privacy is
+        // secondary through its muted label. Every caption fits on one line at its design size, in every layout.
+        [UnityTest]
+        public IEnumerator MainMenu_ButtonsReuseRegularArt_AtNativeHeight_WithStationaryLabels(
+            [Values("Full", "Asymmetric", "Narrow700")] string layoutCase)
+        {
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(flow.Confirm(), Is.True);
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            var controls = Read<GameObject>(menu, "controls");
+            var play = Read<Button>(menu, "playButton");
+            var privacy = Read<Button>(menu, "privacyButton");
+            var safe = hud.GetComponentInParent<SafeAreaLayout>();
+            yield return null;
+            if (layoutCase == "Asymmetric")
+            {
+                safe.enabled = false;
+                safe.ApplyLayout(new Rect(120f, 90f, Screen.width - 200f, Screen.height - 190f),
+                    new Vector2Int(Screen.width, Screen.height), safe.GetComponentInParent<Canvas>().scaleFactor);
+                yield return null;
+            }
+            else if (layoutCase == "Narrow700") yield return ApplyCenteredSafeArea(700f);
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)controls.transform);
+            Rect safeRect = ScreenRect(safe.SafeAreaRoot);
+            var gameplayLabel = Read<Button>(hud, "restartButton").GetComponentInChildren<TMPro.TMP_Text>();
+            var events = EventSystem.current;
+
+            foreach (var control in new[] { play, privacy })
+            {
+                bool primary = control == play;
+                var button = (RectTransform)control.transform;
+                var image = control.GetComponent<Image>();
+                Assert.That(button.rect.size, Is.EqualTo(new Vector2(480f, 136f)), control.name + ": the rendered size.");
+                Assert.That(control.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(136f));
+                Rect onScreen = ScreenRect(button);
+                Assert.That(safeRect.Contains(onScreen.min) && safeRect.Contains(onScreen.max), Is.True, control.name);
+                Assert.That(control.targetGraphic, Is.SameAs(image));
+                Assert.That(image.color, Is.EqualTo(Color.white));
+                Assert.That(image.type, Is.EqualTo(Image.Type.Sliced));
+                Assert.That(image.alphaHitTestMinimumThreshold, Is.Zero);
+                Assert.That(image.sprite.name, Is.EqualTo("Normal"));
+                Assert.That(image.sprite.rect.size, Is.EqualTo(new Vector2(168f, 272f)), "The Regular button set.");
+                Assert.That(image.sprite.border, Is.EqualTo(new Vector4(80f, 0f, 80f, 0f)));
+                Assert.That(image.sprite.rect.height / image.pixelsPerUnit, Is.EqualTo(button.rect.height).Within(.01f),
+                    "Native height: the art has no vertical slicing.");
+                Assert.That(control.transition, Is.EqualTo(Selectable.Transition.SpriteSwap));
+                Assert.That(control.navigation.mode, Is.EqualTo(Navigation.Mode.None));
+                var states = control.spriteState;
+                Assert.That(new[] { states.highlightedSprite.name, states.pressedSprite.name, states.disabledSprite.name },
+                    Is.EqualTo(new[] { "Highlighted", "Pressed", "Disabled" }));
+                Assert.That(states.selectedSprite, Is.SameAs(states.highlightedSprite));
+                foreach (var state in new[] { states.highlightedSprite, states.pressedSprite, states.disabledSprite })
+                    Assert.That(state.rect.size, Is.EqualTo(image.sprite.rect.size), state.name);
+                Assert.That(button.GetComponentsInChildren<Graphic>().Where(g => g.raycastTarget), Is.EquivalentTo(new Graphic[] { image }));
+
+                var label = button.GetComponentInChildren<TMPro.TMP_Text>();
+                Assert.That(label.font.name, Is.EqualTo("Fredoka-SemiBold SDF"));
+                Assert.That(label.fontSharedMaterial, Is.SameAs(gameplayLabel.fontSharedMaterial));
+                Assert.That(label.fontStyle, Is.EqualTo(TMPro.FontStyles.Normal));
+                Assert.That((Color32)label.color, Is.EqualTo(primary ? new Color32(232, 236, 255, 255) : new Color32(180, 189, 238, 255)));
+                Assert.That(label.characterSpacing, Is.EqualTo(2f));
+                Assert.That(label.enableAutoSizing, Is.True);
+                Assert.That(label.fontSizeMin, Is.EqualTo(24f));
+                Assert.That(label.fontSizeMax, Is.EqualTo(primary ? 50f : 46f));
+                Assert.That(label.textWrappingMode, Is.EqualTo(TMPro.TextWrappingModes.NoWrap));
+                Assert.That(label.rectTransform.offsetMin, Is.EqualTo(new Vector2(0f, 12f)), "Centered on the face, above the 12 u lip.");
+                Assert.That(label.rectTransform.offsetMax, Is.EqualTo(Vector2.zero));
+
+                var rectBefore = ScreenRect(label.rectTransform);
+                var pointer = new PointerEventData(events);
+                control.OnPointerDown(pointer);
+                Assert.That(image.overrideSprite, Is.SameAs(states.pressedSprite), control.name);
+                Assert.That(ScreenRect(label.rectTransform), Is.EqualTo(rectBefore), "The label stays still while the face drops.");
+                Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu), "A press alone triggers nothing.");
+                control.OnPointerUp(pointer);
+                Assert.That(image.overrideSprite, Is.SameAs(image.sprite));
+                control.interactable = false;
+                Assert.That(image.overrideSprite, Is.SameAs(states.disabledSprite));
+                control.interactable = true;
+                Assert.That(image.overrideSprite, Is.SameAs(image.sprite));
+
+                var hits = new List<RaycastResult>();
+                events.RaycastAll(new PointerEventData(events) { position = onScreen.min + Vector2.one }, hits);
+                Assert.That(hits, Is.Not.Empty, control.name);
+                Assert.That(hits[0].gameObject, Is.SameAs(image.gameObject), control.name + ": the transparent corner still hits.");
+                hits.Clear();
+                events.RaycastAll(new PointerEventData(events) { position = onScreen.min - Vector2.one * 4 }, hits);
+                Assert.That(hits.Any(h => h.gameObject.transform.IsChildOf(button)), Is.False, control.name);
+            }
+
+            // Every caption the menu can show, from the flow's own labels for no, partial and complete progression.
+            int count = Read<LevelCatalog>(flow, "catalog").Count;
+            var captions = new List<(TMPro.TMP_Text label, RectTransform button, string text)>();
+            foreach (int progression in new[] { 0, 1, count })
+            {
+                typeof(GameFlowController).GetProperty("Progression").SetValue(flow, progression);
+                menu.Show(flow.MainMenuActionLabel);
+                var label = Read<TMPro.TMP_Text>(menu, "playLabel");
+                captions.Add((label, (RectTransform)play.transform, label.text));
+            }
+            Assert.That(captions.Select(c => c.text), Is.EqualTo(new[] { "Play", "Continue", "Play Again" }));
+            captions.Add((privacy.GetComponentInChildren<TMPro.TMP_Text>(), (RectTransform)privacy.transform, "Privacy Policy"));
+            foreach (var (label, button, text) in captions)
+            {
+                label.text = text;
+                label.ForceMeshUpdate();
+                uint[] missing;
+                Assert.That(label.font.HasCharacters(text, out missing, false, false), Is.True, text);
+                Assert.That(label.fontSize, Is.EqualTo(label.fontSizeMax), text + " fits at its design size.");
+                Assert.That(label.textInfo.lineCount, Is.EqualTo(1), text);
+                Assert.That(label.isTextOverflowing, Is.False, text);
+                Rect quads = DrawnGlyphs(label, button);
+                Assert.That(quads.xMin >= button.rect.xMin && quads.xMax <= button.rect.xMax
+                    && quads.yMin >= button.rect.yMin && quads.yMax <= button.rect.yMax, Is.True, text);
+            }
+        }
+
+        // Step 11.2: the menu shows the gameplay starfield through a decorative RawImage that reuses the same texture
+        // and top-anchored cover fit, so the stars do not move when Play starts. The opaque base still blocks input.
+        [UnityTest]
+        public IEnumerator MainMenu_SpaceBackground_MatchesGameplayCover_AndTakesNoInput([Values(false, true)] bool asymmetricSafeArea)
+        {
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(flow.Confirm(), Is.True);
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            var safe = hud.GetComponentInParent<SafeAreaLayout>();
+            yield return null;
+            if (asymmetricSafeArea)
+            {
+                safe.enabled = false;
+                safe.ApplyLayout(new Rect(30f, 20f, Screen.width - 70f, Screen.height - 90f),
+                    new Vector2Int(Screen.width, Screen.height), safe.GetComponentInParent<Canvas>().scaleFactor);
+                yield return null;
+            }
+            Canvas.ForceUpdateCanvases();
+            var gameplay = scene.GetRootGameObjects().Single(root => root.name == "GameplayBackgroundCanvas").GetComponentInChildren<RawImage>();
+            var space = menu.transform.GetChild(0);
+            Assert.That(space.name, Is.EqualTo("SpaceBackground"), "It draws first, over the opaque base and under the controls.");
+            Assert.That(space.GetComponents<Component>().Select(c => c.GetType()),
+                Is.EquivalentTo(new[] { typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(AspectRatioFitter) }));
+            var image = space.GetComponent<RawImage>();
+            var fitter = space.GetComponent<AspectRatioFitter>();
+            Assert.That(image.texture, Is.SameAs(gameplay.texture));
+            Assert.That(image.uvRect, Is.EqualTo(gameplay.uvRect));
+            Assert.That(image.color, Is.EqualTo(Color.white));
+            Assert.That(image.raycastTarget, Is.False);
+            Assert.That(fitter.aspectMode, Is.EqualTo(AspectRatioFitter.AspectMode.EnvelopeParent));
+            Assert.That(fitter.aspectRatio, Is.EqualTo(gameplay.GetComponent<AspectRatioFitter>().aspectRatio));
+            Assert.That(image.rectTransform.pivot, Is.EqualTo(new Vector2(0.5f, 1f)));
+
+            Rect menuCover = ScreenRect(image.rectTransform);
+            Rect gameplayCover = BackgroundScreenRect(gameplay.rectTransform);
+            Assert.That(Vector2.Distance(menuCover.min, gameplayCover.min), Is.LessThan(0.5f), "Same cover, so the stars line up.");
+            Assert.That(Vector2.Distance(menuCover.max, gameplayCover.max), Is.LessThan(0.5f));
+            Assert.That(menuCover.xMin <= 0.1f && menuCover.yMin <= 0.1f && menuCover.xMax >= Screen.width - 0.1f
+                && Mathf.Abs(menuCover.yMax - Screen.height) < 0.1f, Is.True, "Top-anchored and covering the screen.");
+
+            var baseImage = menu.GetComponent<Image>();
+            Assert.That(baseImage.color.a, Is.EqualTo(1f));
+            Assert.That(baseImage.raycastTarget, Is.True, "The opaque base still blocks the board.");
+            var hits = new List<RaycastResult>();
+            var events = EventSystem.current;
+            events.RaycastAll(new PointerEventData(events) { position = new Vector2(Screen.width * 0.5f, 4f) }, hits);
+            Assert.That(hits, Is.Not.Empty);
+            Assert.That(hits[0].gameObject, Is.SameAs(menu.gameObject), "Touches away from the controls land on the base.");
         }
 
         [UnityTest]
