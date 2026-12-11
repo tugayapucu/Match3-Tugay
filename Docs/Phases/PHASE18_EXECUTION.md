@@ -1172,10 +1172,11 @@ trigger and Phase 18.5 repeated Restart verification remain in effect.
 ## 18.2 Step 10.2 result — Board panel integration (2026-12-11)
 
 Claude completed the independent review with no blocking findings. The
-human accepted the shared sRGB artwork, current import settings and
-Linear-space rendering, including the Compact resampling difference and
-the measured HUD overhangs. The production generator reproduced the
-approved PNG byte for byte. Source hashes, toolchain and import details
+human technically accepted and approved for commit the shared sRGB
+artwork, current import settings and Linear-space rendering, including
+the Compact resampling difference and measured HUD overhangs. Personal
+human inspection of the captures is unconfirmed. The production generator
+reproduced the approved PNG byte for byte. Source hashes, toolchain and import details
 are documented in [art provenance](../Art/README.md). The Android Editor
 read back 1368×1368 RGBA32, one base mip, 120 PPU and a centered pivot.
 The raw texture payload is 7.14 MiB.
@@ -1257,9 +1258,9 @@ profiling remains in Phase 19. Step 10 is closed.
 
 ## 18.2 Step 11.1 result — Confirmation and Outcome cards (2026-12-11)
 
-Roles for Step 11 are temporarily switched: Claude develops and Codex
-reviews independently. Codex completed the independent review with no
-blocking findings. The design decisions relayed by the human keep the
+For Step 11.1, Claude implemented the changes and Codex completed the
+independent review with no blocking findings. The technically accepted
+design decisions relayed by the human keep the
 doubled shell without a third layer, equal-weight card buttons, and the
 button's own Image as its face. Personal human inspection of the
 captures has not been explicitly confirmed. All optional visual changes
@@ -1317,6 +1318,47 @@ Evidence is in `Builds/Validation/Phase18Step2/step11_1/` (ignored).
 Store-listing gate: if the Phase 18 visuals make the listing materially
 inaccurate, update it before the release is promoted to Closed Testing.
 Commits: `f1e5431` (scene) and `987e49e` (tests).
+
+## 18.2 Step 11.2 result — Main Menu (2026-12-12)
+
+Claude implemented the Main Menu styling and Codex completed the
+independent review with no blocking findings. The human technically
+accepted the implementation and approved the local commits. Personal
+human inspection of the captures is unconfirmed. Codex resumes primary
+development, Claude resumes independent review, and ChatGPT continues
+architectural review and coordination.
+
+SampleScene reuses the gameplay starfield through a decorative RawImage
+with the same top-anchored cover fit and raycasts disabled. The opaque
+base Image continues to cover the viewport and take background touches.
+The Main Menu keeps its existing Button IDs, listener wiring and
+`Navigation.None`. Both buttons use the existing Regular gameplay
+Sprite Swap art at 480×136 u. The Privacy Policy label is muted and the
+128 u minimum touch-target assertion remains in place. Typography uses
+the approved Fredoka faces and colors. The title renders at 96 u in the
+full layout and at 92.15 u in the 700 u SafeArea, where its rendered
+width is 603.9 u inside a 604 u box.
+
+The ignored evidence in `Builds/Validation/Phase18Step2/step11_2/`
+contains 20 before and 35 after captures across five profiles. Ordinary
+Menu and Playing captures show no visible starfield shift. The complete
+background-only comparison measures at most two RGB levels of difference
+per channel, with no pixel exceeding that tolerance. Menu input,
+modal and board behavior are covered by the focused runs. The temporary
+MenuControls visibility, overlay Canvas and camera-mask changes were
+restored. The verified scene diff is confined to the Main Menu. Two
+Unity-generated empty name fields retain their trailing spaces.
+
+Focused runs passed 71/71 SceneTouchInputTests and MainMenuViewTests
+combined, and 109/109 BoardBootstrapTests. Step 11.2 adds five PlayMode
+cases and expands the title test from one to two cases. All four
+Confirmation touch cases passed. The Restart WatchList trigger remains
+active. Full regression and the full-SafeArea 1080×1920 smoke pass
+belong to Step 11.3. Physical touch-target assessment remains in Phase
+18.3, S23 validation in Phase 18.5 and performance profiling in Phase
+19. Review the store listing for accuracy before Closed Testing promotion.
+
+Commits `9f69376` (scene) and `7877236` (tests).
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
