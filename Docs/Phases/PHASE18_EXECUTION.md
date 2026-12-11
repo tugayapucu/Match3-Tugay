@@ -119,6 +119,11 @@ No implicit scope expansion. Each step report must state (1) changes and rationa
 
 ### 18.2 — HUD, level indicator and portrait composition (one design gate)
 
+**Status (2026-12-12):** Technical implementation and Editor validation
+complete. See the [Step 12 closeout](#182-step-12-result--phase-182-closeout-2026-12-12).
+Physical-device validation remains pending in 18.5. The plan below
+records the original design gate and acceptance criteria.
+
 **Goal:** Complete readable HUD/outcome styling and better tall-screen balance in one coordinated pass, avoiding two successive HUD redesigns.
 
 **Existing state:** HUD shows **Moves, Score and Goal**, not the level number. Menu shows Play/Continue/Play Again. Outcome controls and titles (`Level Complete!`, `Out of Moves`, `All Levels Complete`) already exist; their flow is not being recreated.
@@ -149,7 +154,14 @@ No implicit scope expansion. Each step report must state (1) changes and rationa
 - **B — minimal direct edits to imported normal-gem PNGs**: both board and HUD inherit changes, but provenance/history of manual asset edits expands.
 - **C — another demonstrably smaller option** only if supported by actual asset/layout constraints (e.g., restrained facet/material variation), not speculative rearchitecture.
 
-Avoid confusion with the existing selection brackets and **Nova Gem corner brackets**. Preserve the gem's silhouette and clear color; cues must be visible inside a roughly **120-pixel** S23 board cell and at the HUD goal-icon size, about **44 px** (current `GoalIcon` height of 44 Canvas units; 18.2 may change it, which is why 18.2 precedes 18.3). The goal icon is the harder constraint. Define stable mappings from gem identity to cues without modifying TileType or match logic.
+Avoid confusion with the existing selection brackets and **Nova Gem corner
+brackets**. Preserve the gem's silhouette and clear color. Check cues in the
+board cells and at the actual rendered goal-icon sizes in all three HUD
+tiers, including the smaller Compact icon. Define stable mappings from gem
+identity to cues without modifying TileType or match logic. Review selection
+tint and special-gem glow with the cue design. Assess physical touch targets,
+including the 128 u Privacy Policy layout floor and current 136 u menu
+buttons, with device verification in 18.5.
 
 **Acceptance criteria:**
 
@@ -209,7 +221,12 @@ Avoid confusion with the existing selection brackets and **Nova Gem corner brack
    - signing fields cleared afterwards; the **human closes Unity before** the four known build-noise files are restored; readback after reopening.
 3. **Immediately before the Internal rollout**, record the S23's current saved progression as seen in the app (menu label Play / Continue / Play Again and, where shown, the level), with a screenshot, so the in-place update can be checked against it.
 4. **Human-approved Internal upload and rollout**, then an **in-place Google Play update** on the S23. Verify installer/signature, save persistence, launch, menu, board input, confirm/Back, outcomes, level flow, privacy link, and any new cues or sounds. Use the guarded foreground/one-action/screenshot procedure.
-   - Inspect the space background on the S23 OLED for gradient banding, star sampling and gem contrast. In settled gameplay, repeat the Restart tap and Cancel cycle at least ten times, including after a move has settled. Verify one Confirmation per deliberate tap and record any missed or delayed responses.
+   - Inspect the space background on the S23 OLED for gradient banding, star
+     sampling and gem contrast. Check board-panel and small-screen readability,
+     live button transitions during play and cascades, and physical touch targets.
+     In settled gameplay, perform at least ten deliberate Restart–Cancel cycles,
+     including after a move has settled. Verify one Confirmation per Restart tap
+     and record any missed or delayed responses.
 5. **Internal validation of code 5 takes priority over a pre-launch report.** Do not upload straight to Closed to obtain one; record whether the Internal upload produces a report.
 6. If fixes are necessary after code 5 is uploaded, assign a **new** versionCode (6+) and repeat verification; never reuse a consumed code.
 7. Only after Internal approval, the human may separately authorize promoting the **same verified AAB** to Closed from the library; expect another review. Existing tester opt-ins normally persist across updates. Reevaluate Data safety, the privacy policy and store listing accuracy whenever runtime, stored data, assets, SDKs or manifest meaningfully change.
@@ -1417,6 +1434,70 @@ and virtual touchscreen were absent, normal progression remained 1,
 and the Console contained no errors. The captures, runtime trace,
 pixel comparison, test XML, case delta and cleanup readbacks are in
 `Builds/Validation/Phase18Step2/step11_3/` (ignored). Step 11 is closed.
+
+## 18.2 Step 12 result — Phase 18.2 closeout (2026-12-12)
+
+Phase 18.2 technical implementation and Editor validation are complete.
+Step 11.3 supplies the final reviewed Editor evidence. Physical-device
+and release validation remain pending. This closeout is ready for
+independent documentation review before a separately authorized push.
+
+### Delivered presentation
+
+- Fredoka Medium and SemiBold unify the HUD, gameplay buttons, Confirmation,
+  Outcome and Main Menu. The cards and Main Menu reuse existing art and
+  preserve their control bindings, hit areas and input semantics.
+- Compact, Regular and Tall fit the SafeArea using one width-and-height
+  selector. All three views stay synchronized with the session and catalog.
+  Compact can scale its content on narrow profiles. Gameplay button art and
+  typography follow the selected tier, with built-in Sprite Swap states.
+- The single deterministic starfield uses a top-anchored cover fit independent
+  of HUD tiers and SafeAreas. The Menu reuses it while retaining its opaque
+  coverage. The single world-space board panel sits behind the gems with an
+  8.4-cell shell and aligned 8-cell checker. Both decorations are isolated
+  from picking. The 8.2-cell camera fitting envelope, centered board, fitted
+  cell sizes, game rules, navigation, modal behavior and progression are
+  preserved. The measured asymmetric HUD/panel overhangs remain accepted.
+
+[Art provenance](../Art/README.md) records the approved design sources, hashes,
+generation commands and import settings for the deterministic HUD and button
+sprites, dithered background and sRGB board panel. It also records the pinned
+Fredoka sources, static TMP atlases and OFL distribution check for 18.5.
+
+### Accepted evidence
+
+The final Android/1080×1920 suites ran once each, with **824 EditMode passes,
+491 PlayMode passes, three expected timing skips at 30, 60 and 120 fps, and
+zero failures**. `Builds/Validation/Phase18Step2/step11_3/` holds `full-edit.xml`,
+`full-play.xml`, the case delta, actual smoke captures and cleanup evidence.
+The same ignored evidence tree holds the tier matrices (`step5_6/`, `step6_4/`,
+`step7_4/`), button validation (`step8_3/`), background (`step9_2/`, `step9_3/`),
+board panel (`step10_2/`, `step10_3/`) and remaining-screen captures
+(`step11_1/`, `step11_2/`). These establish Editor coverage, including
+simulated SafeAreas. Device coverage remains pending.
+
+### Open work and approval gates
+
+- **18.3:** Non-color gem identification and color-vision accessibility on
+  the board and HUD, selection tint, special-gem glow and physical touch-target
+  assessment. Retain the 128 u Privacy Policy layout floor and track the
+  current 136 u menu buttons for physical assessment.
+- **18.4:** Original procedural sound effects and persistent mute, subject to
+  the audio design gate and applicable privacy-policy and Data safety review.
+  Haptics remain deferred.
+- **18.5:** Physical S23 OLED gradient and starfield checks, board-panel and
+  small-screen readability, live button transitions, touch-target checks and
+  at least ten deliberate Restart–Cancel cycles. The existing batch still
+  requires the approved build, guarded Internal in-place update with save
+  verification, separate Closed Testing promotion approval, and the LG G7
+  Closed-track route. Review store listing accuracy and update materially
+  inaccurate assets before Closed Testing promotion.
+- **WatchList:** All [existing entries](../KnownIssues/WatchList.md) remain in
+  effect. If the same Restart confirmation assertion fails again, stop further
+  validation and implementation, preserve the evidence and propose the
+  controlled comparison against `ba282de` before proceeding.
+- **Phase 19:** Keep the scheduled real-device performance and stability
+  profiling. Phase 18.2 completes Editor presentation validation.
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
