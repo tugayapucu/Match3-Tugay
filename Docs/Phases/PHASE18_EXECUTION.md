@@ -1216,7 +1216,10 @@ Phase 18.5, and performance profiling remains in its scheduled phase.
 ## 18.2 Step 10.3 result — Board panel visual acceptance (2026-12-11)
 
 Claude completed the independent review of the validation evidence with
-no blocking findings, and the human accepted Step 10. Keep the single
+no blocking findings, and Step 10 was technically accepted through the
+coordinated decisions the human relayed. Personal human inspection of
+the captures has not been explicitly confirmed. (Corrected 2026-12-11;
+the original wording said the human accepted Step 10.) Keep the single
 shared sRGB panel sprite, its shadow and halo, and the current import
 settings. The documented asymmetric-inset HUD overhangs are accepted.
 No additional sprites, mipmaps or runtime dependencies are introduced.
@@ -1251,6 +1254,69 @@ failures. Evidence is in `Builds/Validation/Phase18Step2/step10_3/`
 (ignored). The Restart WatchList issue and its recurrence trigger remain
 active. Physical S23 validation remains in Phase 18.5, and performance
 profiling remains in Phase 19. Step 10 is closed.
+
+## 18.2 Step 11.1 result — Confirmation and Outcome cards (2026-12-11)
+
+Roles for Step 11 are temporarily switched: Claude develops and Codex
+reviews independently. Codex completed the independent review with no
+blocking findings. The design decisions relayed by the human keep the
+doubled shell without a third layer, equal-weight card buttons, and the
+button's own Image as its face. Personal human inspection of the
+captures has not been explicitly confirmed. All optional visual changes
+remain deferred.
+
+Both cards use the existing Regular HUD shell at 640×440 u, its native
+height. A second Image with the same sprite is drawn under the content,
+so the shell's 84–88% interior opacity becomes about 97.4–98.6%:
+near-opaque, not opaque. Neither layer receives raycasts. The four
+buttons keep their Button components, targets, listeners and
+`Navigation.None`. Each button's own Image shows the Compact gameplay
+sprites at their native 268×112 u size with Sprite Swap states. Captions
+use Fredoka SemiBold 46 with the gameplay label material, 10 u above the
+lip. Titles use Fredoka SemiBold 60, the message Medium 32 without
+tracking, FINAL SCORE 32 with 0.12 em tracking in a 40 u box, and the
+score 56. Wording, flow, sorting canvases and dimmers are unchanged. No
+production C#, textures or materials were added.
+
+Actual Unity captures before (15) and after (21) cover Restart, Leave,
+Lost, Won and All Levels Complete at 1080×1200, 720×1280 and 1080×2340
+with a (120, 70, 880, 2170) SafeArea. In every after frame the card lies
+inside the SafeArea. Every title, message, score and caption renders on
+one line at its design size, without overflow or missing glyphs. All
+Levels Complete measures 545.9 of 600 u; before, it measured 604 u in
+its 600 u box. A pressed frame shows the face dropping while the caption
+stays still. Over the brightest gems at 1080 px, the doubled shell lets
+through at most 9.5 levels, against 45.5 for a single shell. Faint gem
+outlines remain visible on close inspection.
+
+The captures' 42 corner checks are `EventSystem.RaycastAll` queries: each
+found the button's own Image as the first hit. They are not touch
+interactions. Actual touch behavior is covered by the existing queued
+touchscreen tests for both Confirmation intents and for the Outcome
+actions and Menu, which passed.
+
+Two new tests add six PlayMode cases: one card style test and five
+parameterized text cases covering titles, messages, score samples and
+every button caption, including Leave, Retry and Play Again. Focused
+runs passed 164/164 PlayMode tests (SceneTouchInputTests,
+ConfirmationViewTests, LevelHudViewTests and SafeAreaLayoutTests),
+109/109 BoardBootstrapTests including the game-flow partials, and 9/9
+Fredoka EditMode tests. After the captions were added, the five text
+cases passed 5/5. The Restart WatchList assertion passed in all four
+confirmation touch cases; the issue and its recurrence trigger remain
+active. Full suites are reserved for Step 11.3; the last accepted
+baseline is 824 EditMode and 479 PlayMode passes, three expected skips
+and zero failures.
+
+Unity's save rewrote the same three unrelated documents as in Step 10.2.
+With SampleScene closed, a script asserted the exact changed set and
+restored them byte for byte. Each capture run removed its temporary
+presets and fixture key. SampleScene was left clean and idle at
+Android/1080×1920 with Run In Background off and normal progression 1.
+Evidence is in `Builds/Validation/Phase18Step2/step11_1/` (ignored).
+Store-listing gate: if the Phase 18 visuals make the listing materially
+inaccurate, update it before the release is promoted to Closed Testing.
+Commits: `f1e5431` (scene) and `987e49e` (tests).
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
