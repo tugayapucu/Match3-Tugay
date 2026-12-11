@@ -1052,6 +1052,218 @@ namespace Match3.Presentation.Tests
             Assert.That(Read<GameObject>(hud, "outcomeDimmer").activeInHierarchy, Is.False);
         }
 
+        // Step 11.1: both modal cards reuse the Regular HUD shell (drawn twice for near-opaque coverage) and the
+        // Compact gameplay button art. The button's own Image is its face: the only raycast target, hit on its full
+        // rectangle, swapping sprites while the label stays put. The sprites slice only horizontally, so each button
+        // must be exactly the sprite's native height.
+        [UnityTest]
+        public IEnumerator ModalCards_ReuseHudShellAndCompactButtonArt_WithRectangularFaceHits()
+        {
+            Assert.That(flow.Restart(), Is.True);
+            yield return null;
+            var prompt = Read<ConfirmationView>(flow, "confirmation");
+            AssertModalCardStyle(Read<GameObject>(prompt, "card"),
+                Read<Button>(prompt, "cancelButton"), Read<Button>(prompt, "confirmButton"));
+            Assert.That(flow.CancelConfirmation(), Is.True);
+
+            ReachOutcome("Won");
+            yield return null;
+            AssertModalCardStyle(Read<GameObject>(hud, "outcomePanel").transform.Find("Card").gameObject,
+                Read<Button>(hud, "playAgainButton"), Read<Button>(hud, "outcomeMenuButton"));
+        }
+
+        private void AssertModalCardStyle(GameObject card, Button left, Button right)
+        {
+            Canvas.ForceUpdateCanvases();
+            var rect = (RectTransform)card.transform;
+            Assert.That(rect.rect.size, Is.EqualTo(new Vector2(640f, 440f)), card.name);
+            var shell = card.GetComponent<Image>();
+            var second = card.transform.GetChild(0);
+            Assert.That(second.name, Is.EqualTo("SecondShellLayer"), card.name + ": the second shell draws first, under the content.");
+            Assert.That(second.GetComponents<Component>().Select(c => c.GetType()),
+                Is.EquivalentTo(new[] { typeof(RectTransform), typeof(CanvasRenderer), typeof(Image) }));
+            Assert.That(ScreenRect((RectTransform)second), Is.EqualTo(ScreenRect(rect)));
+            foreach (var layer in new[] { shell, second.GetComponent<Image>() })
+            {
+                Assert.That(layer.sprite.name, Is.EqualTo("HudShell"), card.name);
+                Assert.That(layer.sprite, Is.SameAs(shell.sprite));
+                Assert.That(layer.sprite.rect.size, Is.EqualTo(new Vector2(200f, 880f)), "The Regular shell: 440 u tall at 200 PPU.");
+                Assert.That(layer.sprite.border, Is.EqualTo(new Vector4(96f, 96f, 96f, 96f)));
+                Assert.That(layer.type, Is.EqualTo(Image.Type.Sliced));
+                Assert.That(layer.color, Is.EqualTo(Color.white));
+                Assert.That(layer.raycastTarget, Is.False, card.name + ": decorative shells never take touches.");
+            }
+            var cardCanvas = card.GetComponent<Canvas>();
+            Assert.That(cardCanvas.overrideSorting, Is.True);
+            Assert.That(cardCanvas.sortingOrder, Is.EqualTo(1));
+            Assert.That(card.GetComponent<GraphicRaycaster>(), Is.Not.Null);
+            Assert.That(card.GetComponentsInChildren<Graphic>().Where(g => g.raycastTarget),
+                Is.EquivalentTo(new Graphic[] { left.targetGraphic, right.targetGraphic }));
+
+            var gameplayLabel = Read<Button>(hud, "restartButton").GetComponentInChildren<TMPro.TMP_Text>();
+            var events = EventSystem.current;
+            foreach (var control in new[] { left, right })
+            {
+                var button = (RectTransform)control.transform;
+                var image = control.GetComponent<Image>();
+                Assert.That(control.targetGraphic, Is.SameAs(image), control.name);
+                Assert.That(image.color, Is.EqualTo(Color.white), control.name);
+                Assert.That(image.type, Is.EqualTo(Image.Type.Sliced));
+                Assert.That(image.alphaHitTestMinimumThreshold, Is.Zero);
+                Assert.That(image.sprite.name, Is.EqualTo("Normal"));
+                Assert.That(image.sprite.rect.size, Is.EqualTo(new Vector2(144f, 224f)), "The Compact button set.");
+                Assert.That(image.sprite.border, Is.EqualTo(new Vector4(68f, 0f, 68f, 0f)));
+                Assert.That(button.rect.size, Is.EqualTo(new Vector2(268f, 112f)), control.name);
+                Assert.That(image.sprite.rect.height / image.pixelsPerUnit, Is.EqualTo(button.rect.height).Within(.01f),
+                    "Native height: the art has no vertical slicing.");
+                Assert.That(control.transition, Is.EqualTo(Selectable.Transition.SpriteSwap));
+                Assert.That(control.navigation.mode, Is.EqualTo(Navigation.Mode.None));
+                var states = control.spriteState;
+                Assert.That(new[] { states.highlightedSprite.name, states.pressedSprite.name, states.disabledSprite.name },
+                    Is.EqualTo(new[] { "Highlighted", "Pressed", "Disabled" }));
+                Assert.That(states.selectedSprite, Is.SameAs(states.highlightedSprite));
+                foreach (var state in new[] { states.highlightedSprite, states.pressedSprite, states.disabledSprite })
+                    Assert.That(state.rect.size, Is.EqualTo(image.sprite.rect.size), state.name);
+
+                var label = button.GetComponentInChildren<TMPro.TMP_Text>();
+                Assert.That(label.transform.parent, Is.SameAs(button));
+                Assert.That(label.font.name, Is.EqualTo("Fredoka-SemiBold SDF"));
+                Assert.That(label.fontSharedMaterial, Is.SameAs(gameplayLabel.fontSharedMaterial), "The gameplay button label material.");
+                Assert.That(label.fontStyle, Is.EqualTo(TMPro.FontStyles.Normal));
+                Assert.That((Color32)label.color, Is.EqualTo(new Color32(232, 236, 255, 255)));
+                Assert.That(label.enableAutoSizing, Is.True);
+                Assert.That(label.fontSizeMin, Is.EqualTo(24f));
+                Assert.That(label.fontSizeMax, Is.EqualTo(46f));
+                Assert.That(label.textWrappingMode, Is.EqualTo(TMPro.TextWrappingModes.NoWrap));
+                Assert.That(label.rectTransform.offsetMin, Is.EqualTo(new Vector2(0f, 10f)), "Centered on the face, above the 10 u lip.");
+                Assert.That(label.rectTransform.offsetMax, Is.EqualTo(Vector2.zero));
+                label.ForceMeshUpdate();
+                Assert.That(label.fontSize, Is.EqualTo(46f), label.text);
+                Assert.That(label.textInfo.lineCount, Is.EqualTo(1));
+                Rect quads = DrawnGlyphs(label, button);
+                Assert.That(quads.xMin >= button.rect.xMin && quads.xMax <= button.rect.xMax
+                    && quads.yMin >= button.rect.yMin && quads.yMax <= button.rect.yMax, Is.True, label.text);
+
+                var rectBefore = ScreenRect(label.rectTransform);
+                var pointer = new PointerEventData(events);
+                control.OnPointerDown(pointer);
+                Assert.That(image.overrideSprite, Is.SameAs(states.pressedSprite), control.name);
+                Assert.That(ScreenRect(label.rectTransform), Is.EqualTo(rectBefore), "The label stays still while the face drops.");
+                control.OnPointerUp(pointer);
+                Assert.That(image.overrideSprite, Is.SameAs(image.sprite));
+                control.interactable = false;
+                Assert.That(image.overrideSprite, Is.SameAs(states.disabledSprite));
+                control.interactable = true;
+                Assert.That(image.overrideSprite, Is.SameAs(image.sprite));
+
+                // Transparent sprite corners still hit: the whole rectangle is the touch target, as before.
+                var hits = new List<RaycastResult>();
+                events.RaycastAll(new PointerEventData(events) { position = ScreenRect(button).min + Vector2.one }, hits);
+                Assert.That(hits, Is.Not.Empty, control.name);
+                Assert.That(hits[0].gameObject, Is.SameAs(image.gameObject), control.name);
+                hits.Clear();
+                events.RaycastAll(new PointerEventData(events) { position = ScreenRect(button).min - Vector2.one * 4 }, hits);
+                Assert.That(hits.Any(h => h.gameObject.transform.IsChildOf(button)), Is.False, control.name);
+            }
+        }
+
+        // Step 11.1: every prompt and outcome title, message, number and button caption uses Fredoka, has every glyph
+        // in its Static atlas without a fallback, and draws on one line inside its box; the text sits above the buttons.
+        [UnityTest]
+        public IEnumerator ModalText_UsesFredokaAndFitsOnOneLine_ForEveryPromptAndOutcome(
+            [Values("Restart", "Leave", "Lost", "Won", "AllLevelsComplete")] string state)
+        {
+            GameObject card;
+            Button[] buttons;
+            var ink = new Color32(244, 246, 255, 255);
+            var muted = new Color32(180, 189, 238, 255);
+            if (state == "Restart" || state == "Leave")
+            {
+                Assert.That(state == "Restart" ? flow.Restart() : flow.ReturnToMenu(), Is.True);
+                var prompt = Read<ConfirmationView>(flow, "confirmation");
+                card = Read<GameObject>(prompt, "card");
+                buttons = new[] { Read<Button>(prompt, "cancelButton"), Read<Button>(prompt, "confirmButton") };
+            }
+            else
+            {
+                ReachOutcome(state);
+                card = Read<GameObject>(hud, "outcomePanel").transform.Find("Card").gameObject;
+                buttons = new[] { Read<Button>(hud, "playAgainButton"), Read<Button>(hud, "outcomeMenuButton") };
+            }
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            float buttonsTop = buttons.Max(b => ScreenRect((RectTransform)b.transform).yMax);
+
+            var texts = card.GetComponentsInChildren<TMPro.TMP_Text>().Where(t => !buttons.Any(b => t.transform.IsChildOf(b.transform))).ToList();
+            Assert.That(texts.Select(t => t.name), Is.EquivalentTo(state == "Restart" || state == "Leave"
+                ? new[] { "Title", "Message" } : new[] { "OutcomeTitle", "FinalScoreLabel", "OutcomeScore" }));
+            var samples = new Dictionary<TMPro.TMP_Text, string[]>();
+            foreach (var text in texts) samples[text] = new[] { text.text };
+            var score = texts.FirstOrDefault(t => t.name == "OutcomeScore");
+            if (score != null) samples[score] = new[] { score.text, "0", "2500", "9999999" };
+
+            foreach (var text in texts)
+            {
+                bool title = text.name == "Title" || text.name == "OutcomeTitle";
+                bool message = text.name == "Message";
+                bool label = text.name == "FinalScoreLabel";
+                Assert.That(text.font.name, Is.EqualTo(message ? "Fredoka-Medium SDF" : "Fredoka-SemiBold SDF"), text.name);
+                Assert.That(text.fontSharedMaterial, Is.SameAs(text.font.material), text.name + ": the font's base material.");
+                Assert.That(text.fontStyle, Is.EqualTo(TMPro.FontStyles.Normal), text.name + ": no faux bold on SemiBold.");
+                Assert.That((Color32)text.color, Is.EqualTo(message || label ? muted : ink), text.name);
+                Assert.That(text.characterSpacing, Is.EqualTo(label ? 12f : 0f), text.name + ": only the caps label is tracked.");
+                foreach (string sample in samples[text])
+                {
+                    text.text = sample;
+                    text.ForceMeshUpdate();
+                    uint[] missing;
+                    Assert.That(text.font.HasCharacters(sample, out missing, false, false), Is.True, sample);
+                    Assert.That(text.fontSize, Is.EqualTo(title ? 60f : message || label ? 32f : 56f), sample);
+                    Assert.That(text.textInfo.lineCount, Is.EqualTo(1), sample);
+                    Assert.That(text.isTextOverflowing, Is.False, sample);
+                    Rect box = text.rectTransform.rect;
+                    Assert.That(text.margin, Is.EqualTo(Vector4.zero), text.name);
+                    TMPro.TMP_TextInfo info = text.textInfo;
+                    for (int i = 0; i < info.characterCount; i++)
+                    {
+                        TMPro.TMP_CharacterInfo character = info.characterInfo[i];
+                        if (!character.isVisible) continue;
+                        Assert.That(character.vertex_BL.position.x >= box.xMin && character.vertex_TR.position.x <= box.xMax
+                            && character.vertex_BL.position.y >= box.yMin && character.vertex_TR.position.y <= box.yMax,
+                            Is.True, $"'{sample}' character {i} draws outside {text.name}.");
+                    }
+                }
+                text.text = samples[text][0];
+                text.ForceMeshUpdate();
+                Assert.That(ScreenRect(text.rectTransform).yMin, Is.GreaterThan(buttonsTop), text.name + " sits above the buttons.");
+            }
+
+            // The captions this state shows, including Leave, Retry and Play Again, draw at the design size on one
+            // line with every glyph in the Static atlas and every glyph quad inside the button.
+            var captions = new Dictionary<string, string[]>
+            {
+                { "Restart", new[] { "Cancel", "Restart" } }, { "Leave", new[] { "Cancel", "Leave" } },
+                { "Lost", new[] { "Retry", "Menu" } }, { "Won", new[] { "Next Level", "Menu" } },
+                { "AllLevelsComplete", new[] { "Play Again", "Menu" } },
+            };
+            for (int index = 0; index < buttons.Length; index++)
+            {
+                var button = (RectTransform)buttons[index].transform;
+                var caption = button.GetComponentInChildren<TMPro.TMP_Text>();
+                caption.ForceMeshUpdate();
+                Assert.That(caption.text, Is.EqualTo(captions[state][index]), button.name);
+                Assert.That(caption.font.name, Is.EqualTo("Fredoka-SemiBold SDF"), caption.text);
+                uint[] missing;
+                Assert.That(caption.font.HasCharacters(caption.text, out missing, false, false), Is.True, caption.text);
+                Assert.That(caption.fontSize, Is.EqualTo(46f), caption.text);
+                Assert.That(caption.textInfo.lineCount, Is.EqualTo(1), caption.text);
+                Assert.That(caption.isTextOverflowing, Is.False, caption.text);
+                Rect quads = DrawnGlyphs(caption, button);
+                Assert.That(quads.xMin >= button.rect.xMin && quads.xMax <= button.rect.xMax
+                    && quads.yMin >= button.rect.yMin && quads.yMax <= button.rect.yMax, Is.True, caption.text);
+            }
+        }
+
         // Reaches an outcome through the same resolved-move facts the controller reports; returns its title.
         private string ReachOutcome(string outcome)
         {
