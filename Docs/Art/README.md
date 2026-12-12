@@ -229,7 +229,7 @@ character-spacing refinement (10 to 5) and settled-button recaptures are recorde
 `step5_5/review-corrections/`, independently reviewed and approved by Claude.
 No source sprites or font assets were changed by the consumer step.
 
-## Phase 18 — Fredoka font (HUD and gameplay controls)
+## Phase 18 — Fredoka font (gameplay HUDs and controls, Main Menu, Confirmation and Outcome screens)
 
 **Fredoka** by Milena Brandão and Hafontia, "Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)", licensed under the **SIL Open Font License 1.1** with no Reserved Font Name. The licence is kept beside the fonts as `Assets/Fonts/Fredoka/OFL.txt`.
 

@@ -1380,8 +1380,9 @@ Commits `9f69376` (scene) and `7877236` (tests).
 ## 18.2 Step 11.3 result — Remaining screens validation (2026-12-12)
 
 Claude independently reviewed the visual and test evidence with no
-blocking findings. The human accepted that review and technically
-accepted Step 11. Personal human inspection of the captures is
+blocking findings. The human communicated acceptance of that review
+and technical acceptance of Step 11 through ChatGPT's review and
+coordination. Personal human inspection of the Unity captures remains
 unconfirmed. The final smoke pass used the actual Unity Game view at
 Android/1080×1920 with the full SafeArea and reused the constrained
 layout evidence from Steps 11.1 and 11.2.
