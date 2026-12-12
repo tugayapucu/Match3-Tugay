@@ -1721,6 +1721,52 @@ namespace Match3.Presentation.Tests
         }
 
         [UnityTest]
+        public IEnumerator Scene_BoardAndAllGoalIconsShareSpritesAcrossTiers()
+        {
+            var session = bootstrap.LevelProgress;
+            int progression = flow.Progression;
+            var views = new[]
+            {
+                Read<HudStatsView>(hud, "stats"),
+                Read<HudStatsView>(hud, "regularStats"),
+                Read<HudStatsView>(hud, "tallStats")
+            };
+            // Exercise every identity independently of which colors the opening board happens to contain.
+            var tile = boardView.GetTileView(new GridPosition(0, 0));
+            TileType original = tile.Type;
+            var renderer = tile.GetComponent<SpriteRenderer>();
+            var layouts = new[]
+            {
+                (HudTier.Compact, new Rect(268, 0, 544, 1920)),
+                (HudTier.Tall, new Rect(88, 30, 904, 1860)),
+                (HudTier.Regular, new Rect(0, 0, 1080, 1920))
+            };
+            foreach (var type in new[]
+            {
+                TileType.Red, TileType.Green, TileType.Blue, TileType.Yellow, TileType.Purple, TileType.Orange
+            })
+            {
+                tile.SetTileType(type);
+                hud.Show(new LevelProgress(20, type, 25, 100));
+                Assert.That(renderer.sprite, Is.Not.Null);
+                foreach (var (tier, area) in layouts)
+                {
+                    yield return ApplySafeArea(area);
+                    AssertActiveStats(tier);
+                    foreach (var view in views)
+                        Assert.That(Read<Image>(view, "goalIcon").sprite, Is.SameAs(renderer.sprite),
+                            $"{tier} / {type} / {view.name}");
+                }
+            }
+
+            tile.SetTileType(original);
+            hud.Show(session);
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(session));
+            Assert.That(flow.Progression, Is.EqualTo(progression));
+            AssertAllStatsMatchSession();
+        }
+
+        [UnityTest]
         public IEnumerator Scene_RealGoalMove_KeepsAllViewsAndCellSizeAcrossThreeTiers()
         {
             var tallArea = new Rect(88, 30, 904, 1860);

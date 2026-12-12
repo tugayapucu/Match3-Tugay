@@ -11,12 +11,12 @@ namespace Match3.Presentation.Tests
         private const string ArtFolder = "Assets/Art/Tiles/PrismaticEnergy/";
 
         // The real prefab shows each production PNG with one world unit per visual/collider cell.
-        [TestCase(TileType.Red, "Normal/Red.png")]
-        [TestCase(TileType.Green, "Normal/Green.png")]
-        [TestCase(TileType.Blue, "Normal/Blue.png")]
-        [TestCase(TileType.Yellow, "Normal/Yellow.png")]
-        [TestCase(TileType.Purple, "Normal/Purple.png")]
-        [TestCase(TileType.Orange, "Normal/Orange.png")]
+        [TestCase(TileType.Red, "Orbital/Red.png")]
+        [TestCase(TileType.Green, "Orbital/Green.png")]
+        [TestCase(TileType.Blue, "Orbital/Blue.png")]
+        [TestCase(TileType.Yellow, "Orbital/Yellow.png")]
+        [TestCase(TileType.Purple, "Orbital/Purple.png")]
+        [TestCase(TileType.Orange, "Orbital/Orange.png")]
         [TestCase(TileType.HorizontalRocket, "Specials/BeamCrystal_H.png")]
         [TestCase(TileType.VerticalRocket, "Specials/BeamCrystal_V.png")]
         [TestCase(TileType.Propeller, "Specials/Wisp.png")]
