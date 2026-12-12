@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Security.Cryptography;
 using Match3.Core;
 using NUnit.Framework;
 using UnityEditor;
@@ -38,6 +40,63 @@ namespace Match3.Presentation.Tests
             var android = importer.GetPlatformTextureSettings("Android");
             Assert.That(android.overridden, Is.True);
             Assert.That(android.format, Is.EqualTo(TextureImporterFormat.RGBA32));
+
+            AssertUnderlay(child);
+        }
+
+        private static void AssertUnderlay(Transform highlight)
+        {
+            const string path = "Assets/Art/Tiles/PrismaticEnergy/SelectionUnderlay.png";
+            using var sha = SHA256.Create();
+            using var file = File.OpenRead(path);
+            var hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+            Assert.That(hash, Is.EqualTo("f4da2fa90f83c9c3e1c1f864332f84aa9b6c727feb4878c4983f0d33ea24f155"));
+
+            var underlay = highlight.Find("SelectionUnderlay");
+            Assert.That(underlay, Is.Not.Null);
+            Assert.That(underlay.gameObject.activeSelf, Is.True);
+            Assert.That(underlay.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(underlay.localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(underlay.localScale, Is.EqualTo(Vector3.one));
+            var renderer = underlay.GetComponent<SpriteRenderer>();
+            Assert.That(renderer.enabled, Is.True);
+            Assert.That(renderer.color, Is.EqualTo(Color.white));
+            Assert.That(renderer.sortingLayerName, Is.EqualTo("Default"));
+            Assert.That(renderer.sortingOrder, Is.EqualTo(-1));
+            Assert.That(renderer.sharedMaterial, Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat")));
+
+            var sprite = renderer.sprite;
+            Assert.That(AssetDatabase.GetAssetPath(sprite), Is.EqualTo(path));
+            Assert.That(sprite.rect, Is.EqualTo(new Rect(0, 0, 120, 120)));
+            Assert.That(sprite.pivot, Is.EqualTo(new Vector2(60, 60)));
+            Assert.That(sprite.pixelsPerUnit, Is.EqualTo(120f));
+            Assert.That(sprite.GetPhysicsShapeCount(), Is.Zero);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.GetSourceTextureWidthAndHeight(out int width, out int height);
+            Assert.That(new Vector2Int(width, height), Is.EqualTo(new Vector2Int(120, 120)));
+            Assert.That(importer.textureType, Is.EqualTo(TextureImporterType.Sprite));
+            Assert.That(importer.spriteImportMode, Is.EqualTo(SpriteImportMode.Single));
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            Assert.That(settings.spriteMeshType, Is.EqualTo(SpriteMeshType.FullRect));
+            Assert.That(settings.spriteAlignment, Is.EqualTo((int)SpriteAlignment.Center));
+            Assert.That(settings.spriteGenerateFallbackPhysicsShape, Is.False);
+            Assert.That(importer.sRGBTexture, Is.True);
+            Assert.That(importer.alphaIsTransparency, Is.True);
+            Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Bilinear));
+            Assert.That(importer.wrapMode, Is.EqualTo(TextureWrapMode.Clamp));
+            Assert.That(importer.npotScale, Is.EqualTo(TextureImporterNPOTScale.None));
+            Assert.That(importer.isReadable, Is.False);
+            Assert.That(importer.mipmapEnabled, Is.False);
+            Assert.That(importer.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed));
+            var android = importer.GetPlatformTextureSettings("Android");
+            Assert.That(android.overridden, Is.True);
+            Assert.That(android.maxTextureSize, Is.EqualTo(128));
+            Assert.That(android.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed));
+            Assert.That(android.format, Is.EqualTo(TextureImporterFormat.RGBA32));
+            if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android)
+                Assert.That(sprite.texture.format, Is.EqualTo(TextureFormat.RGBA32));
         }
 
         [Test]
@@ -48,6 +107,7 @@ namespace Match3.Presentation.Tests
             {
                 var view = root.GetComponent<TileView>();
                 var child = root.transform.Find("SelectionHighlight").gameObject;
+                var tint = child.transform.Find("SelectionUnderlay").GetComponent<SpriteRenderer>();
                 var renderer = root.GetComponent<SpriteRenderer>();
                 var collider = root.GetComponent<BoxCollider2D>();
                 foreach (var type in TestTiles.VisibleTypes)
@@ -64,6 +124,9 @@ namespace Match3.Presentation.Tests
                         view.SetSelected(selected);
                         Physics2D.SyncTransforms();
                         Assert.That(child.activeSelf, Is.EqualTo(selected));
+                        Assert.That(tint.gameObject.activeSelf, Is.True);
+                        Assert.That(tint.enabled, Is.True);
+                        Assert.That(tint.gameObject.activeInHierarchy, Is.EqualTo(selected));
                         Assert.That(view.Type, Is.EqualTo(type));
                         Assert.That(view.Position, Is.EqualTo(new GridPosition(2, 3)));
                         Assert.That(root.transform.localScale, Is.EqualTo(new Vector3(0.8f, 1.1f, 1f)));
@@ -78,6 +141,7 @@ namespace Match3.Presentation.Tests
                     view.SetSelected(true);
                     view.Initialize(new GridPosition(2, 3), type);
                     Assert.That(child.activeSelf, Is.False, "Reinitialization clears the cue.");
+                    Assert.That(tint.gameObject.activeInHierarchy, Is.False);
                 }
             }
             finally { Object.DestroyImmediate(root); }

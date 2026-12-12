@@ -55,8 +55,8 @@ namespace Match3.Presentation.Tests
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             Assert.That(prefab.transform.childCount, Is.EqualTo(1));
             Assert.That(prefab.transform.Find("SpecialLabel"), Is.Null);
-            Assert.That(prefab.GetComponentsInChildren<Component>(true).Length, Is.EqualTo(6),
-                "Root's four components plus the highlight's Transform and SpriteRenderer.");
+            Assert.That(prefab.GetComponentsInChildren<Component>(true).Length, Is.EqualTo(8),
+                "Four root components plus a Transform and SpriteRenderer each for the brackets and tint.");
             Assert.That(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(prefab), Is.Zero);
         }
     }

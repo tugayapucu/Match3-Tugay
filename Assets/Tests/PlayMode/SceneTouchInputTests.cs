@@ -488,6 +488,8 @@ namespace Match3.Presentation.Tests
                     "Each corner tap must pick this cell: select it, then cancel it on the next tap.");
                 Assert.That(view.transform.Find("SelectionHighlight").gameObject.activeInHierarchy,
                     Is.EqualTo(expectedAfterTap.HasValue));
+                Assert.That(view.transform.Find("SelectionHighlight/SelectionUnderlay").gameObject.activeInHierarchy,
+                    Is.EqualTo(expectedAfterTap.HasValue));
             }
 
             Assert.That(bootstrap.LevelProgress.MovesRemaining, Is.EqualTo(movesBefore));
@@ -511,6 +513,8 @@ namespace Match3.Presentation.Tests
                 Assert.That(flow.Restart(), Is.True);
                 Assert.That(flow.Confirm(), Is.True);
                 TileView origin = boardView.GetTileView(new GridPosition(0, 0));
+                Assert.That(origin.transform.Find("SelectionHighlight/SelectionUnderlay").gameObject.activeInHierarchy,
+                    Is.False, "Restart must clear the previous cue.");
                 Vector2 point = inputCamera.WorldToScreenPoint(origin.transform.position + offsets[i]);
                 QueuePress(i + 1, point);
                 yield return null;
@@ -521,6 +525,11 @@ namespace Match3.Presentation.Tests
                 yield return null;
                 yield return null;
                 Assert.That(controller.SelectedPosition, Is.EqualTo(expected[i]));
+                var selected = boardView.GetTileView(expected[i]);
+                Assert.That(selected.transform.Find("SelectionHighlight/SelectionUnderlay").gameObject.activeInHierarchy,
+                    Is.True);
+                Assert.That(origin.transform.Find("SelectionHighlight/SelectionUnderlay").gameObject.activeInHierarchy,
+                    Is.EqualTo(origin == selected));
             }
         }
 
