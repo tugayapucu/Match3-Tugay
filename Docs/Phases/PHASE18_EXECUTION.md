@@ -1500,6 +1500,80 @@ simulated SafeAreas. Device coverage remains pending.
 - **Phase 19:** Keep the scheduled real-device performance and stability
   profiling. Phase 18.2 completes Editor presentation validation.
 
+### 18.3.2c — Orbital Energy board and HUD integration (2026-12-12)
+
+**Status.** Claude completed independent review of the implementation
+against `e1730ae` with no blocking findings. Phase 18.3.2c is technically
+accepted. Personal human matching and visual acceptance remain unconfirmed.
+The [derived artwork](../Art/README.md) bakes one celestial mark into
+each normal gem, keeping it attached during overlap, movement and fading.
+
+**Scope.** Unity replaced 14 sprite GUIDs and kept fileID 21300000. Six
+are in `Tile.prefab`, six in SampleScene's LevelHudView and one initial
+Red GoalIcon in each of `RegularHud.prefab` and `TallHud.prefab`. Unity
+rewrote two TMP color caches and the Regular HUD overrides. With the
+scene closed, restore checks limited those changes to documents 368854570,
+632043135 and 1158496947. All other bytes outside the 14 GUIDs match the
+baseline across all four files. No runtime code, extra renderers, materials,
+original or special artwork, Compact prefab or collider changes.
+
+**Matched Editor readings.** Level 1, seed 42, full 1080×1920 SafeArea,
+Regular HUD, same board and camera, idle and unselected. Five settled
+readings per version each showed 88 draw calls, 20 SetPass calls, 65 SRP
+Batcher draws and 65 enabled SpriteRenderers. Tile materials, shaders,
+sorting and renderer settings matched. Unity 6000.5.10f1 lacks the public
+`UnityStats.batches` property. The internal aggregate returned zero despite
+active rendering. Dynamic, static and instanced batch counters separately
+read zero on both sides. Total batches remain unverified. The available
+counters showed no discrepancy requiring the Frame Debugger.
+
+**Texture use.** Recursive scene dependencies stayed at 105 paths. Normal
+gem dependencies went from six to zero and Orbital from zero to six.
+Live checks covered all 64 tiles and all six goals across three views,
+including inactive views. Both RGBA32
+sets require about 8 MiB each at full mip resolution. The Editor used Very
+Low, mip limit 1 (256 px top level). Android defaults to Medium, limit 0
+(512 px). Import settings and dependencies support equal texture storage
+at equal mip levels. Packaged content and actual device residency remain
+unverified until release checks and Phase 19 profiling respectively.
+
+**Visual evidence.** The 17 Editor frames include the reference pair,
+Regular 720×1280, synthetic Tall (88,30,904,1860), six Compact goals at
+(268,0,544,1920) and seven controlled Play Mode animation or transition
+frames. At 47.07 px the ring and secondary glint remain visible but small.
+The open crescent, star versus twin glints and planet versus comet were
+distinguishable on technical inspection. Native crops include grayscale,
+protan, deutan and tritan simulations. Swap centers coincided without
+symbol crossover. Shrink and fade, fall, refill, all five special types
+and Empty showed no leftover marks. WispFlight retained its Wisp artwork
+and order 1. These are Editor observations, with S23 checks due in 18.5.
+
+**Validation.** The six TilePrefabTests paths changed without removing
+cases. SceneTouchInputTests owns the existing real scene and tier fixtures,
+so one new test there checks shared Sprite identity across all six types,
+three tiers and active and inactive HUDs. It sets tile and HUD state
+directly. Existing real-move tests cover gameplay and HUD updates.
+FindFlyer is unchanged. Focused EditMode passed 63/63 and PlayMode 442/442.
+
+**Accepted full baseline.** Both full suites ran once with zero failures.
+EditMode passed 830/830 (824 + 6 imports from 18.3.2b + 0 here).
+PlayMode passed 492/495 (491 + 1 here) with the three expected timing
+skips at 30, 60 and 120 fps. Both Restart cases passed in both PlayMode runs.
+All [WatchList](../KnownIssues/WatchList.md) entries remain open as before.
+If the Restart assertion recurs, stop, preserve evidence and propose the
+controlled comparison against `ba282de`.
+
+**Cleanup and rollback.** Android/1080×1920 restored, SampleScene clean
+and idle, Run In Background off, normal progression 1. Fixture keys and
+the temporary preset were removed. Interaction mode and idle time retained
+their original values. Evidence, XML, exact diffs and cleanup readback
+are in `Builds/Validation/Phase18_3/step18_3_2c/` (ignored). To roll back,
+reverse the 14 references and associated test changes together, retaining
+the imported assets. Selection tint remains in 18.3.3. Keep the existing
+640 u card overhang of 48 u per side at synthetic width 544 separate from
+18.3.4 touch padding, collider clearance and queued-touch isolation checks.
+Review store screenshots for accuracy before Closed Testing promotion.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
