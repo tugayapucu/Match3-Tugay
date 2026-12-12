@@ -1574,6 +1574,68 @@ the imported assets. Selection tint remains in 18.3.3. Keep the existing
 18.3.4 touch padding, collider clearance and queued-touch isolation checks.
 Review store screenshots for accuracy before Closed Testing promotion.
 
+### 18.3.3 — Selection tint (2026-12-13)
+
+Claude independently reviewed the implementation with no blocking findings.
+The decision after review was to retain the 13% tint. ChatGPT inspected the
+uploaded ZIP, native review sheet and 720×1280 gameplay frame and independently
+verified the 60 manifest entries, both generated PNGs, comparison metrics
+and focused XML results. Personal human visual acceptance and Orbital
+matching remain unconfirmed.
+
+**Artwork and import.** Two independent runs of the [generator](../Art/GenerateSelectionUnderlay.py)
+produced identical PNGs. An independent pixel check covered all 14,400
+pixels. The 120×120 px canvas contains a 112×112 px rounded rectangle,
+4 px inset, 22 px radius, 4×4 antialiasing and #C8D7FF at 33/255 alpha.
+See [art provenance](../Art/README.md) for hashes and reproduction.
+Android import readback confirmed Sprite Single, Full Rect, centered pivot
+(60,60), 120 PPU, sRGB, Alpha Is Transparency, Bilinear, Clamp, NPOT None
+and uncompressed RGBA32 at a 128 px maximum. Mipmaps, CPU readback and
+fallback physics shapes are off.
+
+**Integration.** The original gem and white brackets use Sprite-Lit-Default
+at orders 0 and +1. A guard caught the initial material assumption before
+saving. The underlay shares the board panel's Sprite-Unlit-Default at −1,
+above the panel at −10. Future colored 2D lighting will not affect this
+unlit tint. The prefab adds only one child link and three serialized objects.
+The existing inactive SelectionHighlight parent controls both visuals.
+No runtime code, glow, selection state or Wisp helper changes.
+
+**Four Editor frames.** Regular 720×1280 brackets alone and tint enabled
+differed at 5,068 pixels, all in the selected cell. Of those, 1,838 changed
+by more than eight RGB levels. Peak channel change was 69, or six within
+the central 16 px radius. Claude sampled a dark pixel changing from
+(17,21,55) to (80,86,111). Blending in linear light and converting back to
+sRGB predicts about (80,87,112). Mixing encoded sRGB values directly gives
+about (41,46,81), understating the visible effect. Compact at 544 u safe
+width showed continuous corners at 54.63 px per cell. Regular 1080×1920
+showed selected and unselected Nova views side by side. White brackets
+remained distinct from Nova's gold details.
+
+**Focused validation.** EditMode 17/17 and PlayMode 142/142 passed,
+including both Restart cases. Existing assertions were extended and the
+recursive component count changed from six to eight. After review the
+existing import test also pinned the PNG SHA-256. Only SelectionHighlightTests
+ran again (5/5 passed, zero net new cases). Full regression remains scheduled
+for 18.3.5 against 830 EditMode passes, 492 PlayMode passes, three expected
+timing skips and zero failures. All WatchList entries remain active. A
+repeat of the documented Restart assertion requires stopping, preserving
+evidence and proposing the controlled comparison against `ba282de`.
+
+**Cleanup.** A transient MCP WebSocket warning cleared after reload.
+The completed PlayMode job's JSON was saved in chunks after a Windows
+command-length error. No PlayMode rerun was needed. The fixture restored
+the live renderer, both Nova views and full SafeArea. Its one preset and
+isolated key were removed. SampleScene was clean and idle at Android
+1080×1920, Very Low, mip limit 1, progression 1, Run In Background off.
+Interaction mode and idle time stayed at 1 and 0. Evidence is under
+`Builds/Validation/Phase18_3/step18_3_3/` with the later targeted XML
+in `hash-check/hash.xml` (ignored).
+
+**Phase 19.** Profile the shared 56.25 KiB texture, inactive GameObject,
+Transform and SpriteRenderer per tile, refill creation and destruction,
+and rendering with zero or one visible underlay.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
