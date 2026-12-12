@@ -1,5 +1,105 @@
 # Art Provenance
 
+## Phase 18.3.2b — Orbital Energy normal gems
+
+[GenerateOrbitalGems.cs](GenerateOrbitalGems.cs) bakes the six Treatment C
+marks into copies of the Phase 11 Prismatic Energy artwork. Under
+`Assets/Art/Tiles/PrismaticEnergy/`, `Normal/` contains the original inputs
+and `Orbital/` contains the derived 512×512 sprites with the same filenames.
+At this checkpoint, scenes and prefabs still reference the originals.
+Independent review and technical acceptance of the artwork and import
+are complete. Personal matching and final visual acceptance remain open.
+
+The reviewed 18.3.1 symbol sheet `C-orbit.png` has SHA-256
+`e9d321c2b9c0dd32cf3cddebf80bbfcee4d2438323bb79645c191b13e3df4293`.
+The generator reconstructs its six 128×128 slots with 4×4 subpixel sampling
+and 12 px internal margins. Each slot spans 245.76 px (48% of a cell).
+For each axis the mapping is `(x + 0.5 − 256) × 128 / 245.76 + 63.5`.
+Interpolation and source-over blending use premultiplied linear light.
+The output is straight-alpha sRGB. Zero-coverage pixels retain their original
+bytes. Alpha can increase within the mark. The outer silhouette is unchanged.
+
+### Reproduce from the repository root
+
+Run in PowerShell with a fresh output directory. The tool refuses to
+overwrite an existing output folder. It uses only the six source PNGs.
+
+```powershell
+New-Item -ItemType Directory -Force -Path 'Builds\Validation\Phase18_3\step18_3_2b' | Out-Null
+$compiler = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$dir = 'Builds\Validation\Phase18_3\step18_3_2b'
+& $compiler /nologo /optimize+ /r:System.Drawing.dll /out:$dir\GenerateOrbitalGems.exe Docs\Art\GenerateOrbitalGems.cs
+if ($LASTEXITCODE -ne 0) { throw 'Compile failed' }
+& "$dir\GenerateOrbitalGems.exe" Assets\Art\Tiles\PrismaticEnergy\Normal "$dir\verified-lf" | Tee-Object -FilePath "$dir\generation-lf.txt"
+if ($LASTEXITCODE -ne 0) { throw 'Generation failed' }
+```
+
+Verified on Windows x64 with .NET Framework 4.8.10008, CLR 4.0.30319.42000,
+Framework64 csc 14.8.10001.0, System.Drawing 4.0.0.0 and Windows GDI+
+10.0.26100.10248. The generator SHA-256 is
+`d9daa7dbd2ba6cfaa0db803e8211ca72c230d844d22cdf8b6310a6561a940072`.
+The reviewed 18.3.2a copy (`12298d1b996f6a9c175e9c9580e38c87af25e73783ac7046fbc5205b73f70e3e`)
+differs only in its final CRLF, normalized to LF per `.gitattributes`.
+
+Independent processes on this machine produced identical files and decoded
+pixels for both generator copies. PNG encoders and drawing libraries may
+differ on other systems. Cross-machine reproducibility remains untested.
+The independent CPython 3.12.10 decoder uses struct and zlib 1.3.1 with CRC
+and row-filter checks. RGBA hashes cover unconverted RGBA8 samples, packed
+left to right and top to bottom without headers. Purple retains the source
+sRGB intent 0 and gAMA 45455. The other five outputs also carry these tags.
+
+| Original PNG | File SHA-256 | Decoded RGBA SHA-256 |
+|---|---|---|
+| Red.png | `ab5de9add4e03db586295c42fa02a42360fb91f48c2c63cbbf17dcbcbb1839e2` | `e91b94f35ceec9d8417686f2ea504712979ebc83dee6c1d284dbaf8cbb7cc5d6` |
+| Green.png | `63a35e7281f60226f23ca05dd558eb351bccdcf79c5885ad093b2e227fa73fce` | `ba40e4f5a14deeb68afb5b6a31509356ed5d336cf7987be54276490e556dac87` |
+| Blue.png | `acb83c791ad9f83e1c9816689f159bb113f6a775845cfc664ea730c6f93f46d6` | `3cf9cafb0e98ee9a8f31363aa6052a2b06e01a367ff32bf9a3d008561f5d60ef` |
+| Yellow.png | `bd945131777ee695c3bd7c774cfab2d3cceeeb04d6df6c000df76844ce1a92a6` | `306e27ea5a155043a1d2e39d1226a21b550c7e671fb3e3223ff783791ccc170f` |
+| Purple.png | `c892b8f2e327e7432f2cf8ffdfa3a470964c6d9dfeb66151d0250fa174209f64` | `d83d2cd162d9034b61ea9ff24b1ede9912ff2ab8dd64ad573365e1302015ff53` |
+| Orange.png | `4e5678f6759897d9a9dfb7e8a94bb1cb09d9691a3c3b0ab4b8e1164771591304` | `829112d650181f0a028893016b2fa66c6d015a9dbdce63fa815baa93bf613a80` |
+
+| Derived PNG | Mark | File SHA-256 | Decoded RGBA SHA-256 |
+|---|---|---|---|
+| Red.png | Five-point star | `1c6e77e77f1f2f582f509ebac57b337c4a46ce4ae728bbc2d11cf79607ad8422` | `b477fb79bcc6b61eb9fc2fd522d8545599c8e7dbbb4b720a295bf5438e0a947a` |
+| Green.png | Ringed planet | `414067567f4725378bed41628bf1ef35041c7959f77244ade07905dee31c7919` | `223c2ecc040ba7fcfd257a900010a6b4085c9e5923cf48c0dcbac1be74086e92` |
+| Blue.png | Comet | `4da39fe5f4b82c443c2fc358aaed0136fab94871d2bad3738f993d1087447464` | `9a114a12f682ed6fa99a899d37f658d3809973e93e5bd2d00f7098549220d86c` |
+| Yellow.png | Twin glints | `222683abd90d2f67d207b25cfe4f595d8e75abec6a15714c1fd6de49f4a2f967` | `2ab10f16089377413ff2aa5b537f338537f22050132d407d0e9dd791ce21ed2f` |
+| Purple.png | Crescent | `35847a2e70d2eb8973d4905e837f216efd47d22af4985ed6c614e74c19b516bb` | `ee9ba1911fd12ed25955ae485452d11bdebe00f4aa9626b32bcb907ab56f8bae` |
+| Orange.png | Energy bolt | `8d4e2a8e13b760e71c2c96dd63a0035ece75eb56d2297cac55a9755b4600bb42` | `15ecb3f8d11a50e8aac7aa6d8bc4d3950720091973d3b25e29d9814a5ccb932c` |
+
+### Unity import and validation
+
+Both sets use Sprite Single, Tight mesh, 512 PPU, centered pivot,
+sRGB with Alpha Is Transparency, Clamp, NPOT None, ten mip levels with
+zero bias and CPU readback off. Orbital uses Trilinear in place of Bilinear.
+Each mesh matches the original vertices and triangles. The existing
+explicit tile collider remains independent of the sprite physics shape.
+
+With Android active, Unity 6000.5.10f1 resolves Automatic to RGBA32 for all
+twelve textures. The Android override is off, so the default Uncompressed
+setting applies even though the inactive Android row says Compressed.
+The earlier ETC2 estimate was incorrect. Both sets report
+`R8G8B8A8_SRGB`. Each set of six complete RGBA32 mip chains totals
+8,388,600 bytes (about 8 MiB). The Editor's Very Low profile applies mip
+limit 1, leaving about 2 MiB per set from 256×256 down. The Android project
+default is Medium with limit 0. We expect no additional gameplay texture
+storage only if the originals cease to be loaded and the same mip levels
+are resident. Verify dependencies and residency in 18.3.2c.
+
+Two exploratory GPU comparisons failed because the copy used mismatched
+mip limits and the clone required readable textures. These were validation
+tooling errors. The replacement used temporary GPU textures with the
+source's active mip limit, copied the source mip chains and sampled both
+sets with Trilinear filtering. All 96,456 outer-band samples matched across
+the four sizes. The ignored `step18_3_2b/` folder retains both failed
+attempts, `console-preserved.json`, `Filtered.cs` and `filtered.tsv`.
+
+Local evidence under `Builds/Validation/Phase18_3/` includes
+`step18_3_2a/verify.py`, `step18_3_2a/pixels.tsv` and
+`step18_3_2b/` with the regenerated hashes, importer readback, offscreen
+Editor samples and focused EditMode results. The previews show imported
+textures. Gameplay and physical-device checks remain separate.
+
 ## Phase 18 — Gameplay space background
 
 `Assets/Art/Backgrounds/GameplayBackground.png` is the single approved
