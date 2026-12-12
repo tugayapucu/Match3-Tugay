@@ -415,6 +415,43 @@ Visual acceptance remains provisional: Editor review covers production tiles at 
 
 Step 8 review noted that Nova Gem's permanent gold corner brackets resemble the selection cue. Keep the approved artwork for now; explicitly compare selected and unselected Nova Gems during the Step 10 human S23 review, checking whether an unselected Nova reads as selected and whether the two bracket sets are confusing. Reconsider the cue shape only if that review identifies a readability problem.
 
+## Phase 18.3.3 — Selection underlay
+
+[GenerateSelectionUnderlay.py](GenerateSelectionUnderlay.py) reuses the rounded
+mask, 4×4 coverage sampling and PNG writer in [GenerateHudSprites.py](GenerateHudSprites.py).
+The geometry comes from the tint-only Phase 18.3.1 study. No external artwork is needed.
+Run from the repository root with Python's standard library.
+
+```text
+python -B Docs/Art/GenerateSelectionUnderlay.py Assets/Art/Tiles/PrismaticEnergy/SelectionUnderlay.png
+```
+
+The 120×120 px transparent canvas represents one cell. A 4 px inset on each
+side leaves a 112×112 px rounded rectangle with a 22 px radius. Its straight
+sRGB color is `#C8D7FF`, with 13% opacity quantized to 33/255 before edge
+coverage. Two independent runs on Windows with Python 3.12.10 and zlib 1.3.1
+produced identical bytes.
+
+| SHA-256 input or output | Digest |
+|---|---|
+| GenerateSelectionUnderlay.py (LF) | `46177a8797f0476598ced237ac12189dd0aab066699241a8c426532aa70d1c05` |
+| GenerateHudSprites.py (CRLF checkout) | `03f811e5801da5a689f3d863f89f65424d8efb87b44d37b255bcfc2fbc51f171` |
+| GenerateHudSprites.py (LF) | `297bf356b7cfae48a1e9d8b7695876fa4aae0c44d15405b0738844f0d033111f` |
+| SelectionUnderlay.png | `f4da2fa90f83c9c3e1c1f864332f84aa9b6c727feb4878c4983f0d33ea24f155` |
+
+Unity imports a centered Single sprite, Full Rect at 120 PPU, with sRGB,
+Alpha Is Transparency, Clamp, Bilinear and NPOT None. Mipmaps, CPU readback
+and fallback physics shapes are off. Android uses uncompressed RGBA32 with
+a 128 px maximum. The single shared texture holds 56.25 KiB of raw pixels.
+
+In `Tile.prefab`, the existing inactive `SelectionHighlight` controls its
+`SelectionUnderlay` child. The underlay reuses the panel's Sprite-Unlit-Default
+material at order −1, between the panel (−10) and gem (0). The white
+brackets remain at +1. Only the selected cell shows the tint. Every tile
+still adds one GameObject, Transform and SpriteRenderer. Phase 19 should
+measure refill creation and destruction, inactive component memory and
+selected-state rendering cost.
+
 ## Phase 11 — Prismatic Energy tile art
 
 Custom AI-assisted artwork created specifically for this project from an original visual direction ("Prismatic Energy"). It is not copied from Royal Match or any other game.
