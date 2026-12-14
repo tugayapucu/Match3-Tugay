@@ -7,6 +7,8 @@ namespace Match3.Presentation
 {
     public sealed class GameplayButtonRowView : MonoBehaviour
     {
+        private const float MinTouchHeight = 144f;
+
         [Serializable]
         private struct Artwork
         {
@@ -35,7 +37,7 @@ namespace Match3.Presentation
                     throw new InvalidOperationException($"Invalid gameplay graphics or button for {expected.name}.");
             }
 
-            public void Apply(Artwork art, float fontSize, bool compactTier)
+            public void Apply(Artwork art, float fontSize, bool compactTier, Vector4 raycastPadding)
             {
                 float lip = compactTier ? 10f : 12f;
                 float margin = compactTier ? 36f : 42f;
@@ -49,6 +51,7 @@ namespace Match3.Presentation
                 label.characterSpacing = compactTier ? 0f : 2f;
 
                 surface.sprite = art.normal;
+                surface.raycastPadding = raycastPadding;
                 button.spriteState = new SpriteState
                 {
                     highlightedSprite = art.highlighted,
@@ -82,8 +85,10 @@ namespace Match3.Presentation
                 HudTier.Tall => (tall, 52f),
                 _ => throw new ArgumentOutOfRangeException(nameof(tier))
             };
-            menu.Apply(art, fontSize, tier == HudTier.Compact);
-            restart.Apply(art, fontSize, tier == HudTier.Compact);
+            float padding = Mathf.Max(0f, (MinTouchHeight - HudTierLayout.Metrics(tier).ButtonHeight) / 2f);
+            var raycastPadding = new Vector4(0f, -padding, 0f, -padding);
+            menu.Apply(art, fontSize, tier == HudTier.Compact, raycastPadding);
+            restart.Apply(art, fontSize, tier == HudTier.Compact, raycastPadding);
         }
     }
 }
