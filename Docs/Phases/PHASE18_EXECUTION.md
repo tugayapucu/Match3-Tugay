@@ -1636,6 +1636,64 @@ in `hash-check/hash.xml` (ignored).
 Transform and SpriteRenderer per tile, refill creation and destruction,
 and rendering with zero or one visible underlay.
 
+### 18.3.4 — Touch targets (2026-12-14)
+
+Claude completed the independent implementation review with no blocking
+findings. Phase 18.3.4 is technically accepted. The review confirmed the
+tier calculation, six serialized properties, collider separation and
+queued-touch isolation. The 26.24 px Compact clearance remains a physical
+usability observation for 18.5.
+
+The user confirmed the Orbital Energy matching exercise and personally
+accepted the 13% selection tint, as relayed in the review handoff.
+Personal inspection of the 18.3.2c in-game board, goal and motion captures
+remains pending.
+
+`GameplayButtonRowView` sets a 144 u minimum using the existing tier
+button heights and applies `Graphic.raycastPadding` to the Surface Images
+at every tier change. Compact expands by 16 u on each vertical side,
+Regular by 4 u and Tall by 0 u. Main Menu Play and Privacy Policy each
+expand by 4 u per side. Both Confirmation and both Outcome buttons expand
+by 16 u per side. Horizontal padding is zero. The saved scene has exactly
+six Image property changes. Editor-generated TMP color cache, light
+provider cache and HUD prefab override changes were restored byte for byte.
+Visible geometry, button references and collider geometry are identical.
+
+The geometry test projected all 64 actual cell colliders for each layout.
+The closest measured clearance was 26.24 px on Compact 1080×1200.
+The fitted 544 u Compact buttons measured 220×144 px at Canvas scale 1.
+Regular 720×1280 measured 96 px of target height and 93.33 px of collider
+clearance. Actual EventSystem probes hit inside the target boundaries and
+missed beyond them. Modal controls intercepted input while the board was
+gated. The 640 u card overflow at synthetic 544 u SafeArea is a separate
+existing limitation. The 128 u Privacy Policy minimum assertion is intact.
+At the recorded S23 logical density of 480 dpi and Canvas scale 1, 144 u
+corresponds to approximately 48 dp. Physical touch validation is due in
+18.5.
+
+One focused PlayMode run passed 329/329 with zero skips and failures.
+It included five new scene cases for geometry, gameplay, Main Menu,
+Confirmation and Outcome. Queued touches checked release cancellation,
+single actions, selection, saved progression and board-state preservation.
+The existing outcome setup helper now counts remaining levels so the
+Continue-to-Play-Again fixture can start partway through the catalog.
+Both documented Restart cases passed. All WatchList entries stay active.
+If that Restart confirmation assertion recurs, stop, preserve evidence and
+propose the controlled comparison against `ba282de`.
+The last accepted full baseline stays at 830 EditMode passes, 492 PlayMode
+passes and three expected timing skips. The next full run is reserved for
+18.3.5 and should include five added PlayMode cases.
+
+The ignored evidence directory `Builds/Validation/Phase18_3/step18_3_4/`
+holds the exact diff, XML, screen-space measurements, three Unity frames
+and offline overlays for Compact, Regular at 720 px and Confirmation.
+Two temporary Game view presets and the isolated progression fixture were
+removed. Android/1080×1920, existing quality and MCP settings, progression
+1 and idle, clean SampleScene were verified. Run In Background stayed off.
+Physical S23 validation remains in 18.5 and device profiling in Phase 19.
+Store screenshots still require an accuracy review before Closed Testing
+promotion.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
