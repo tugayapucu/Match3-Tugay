@@ -1476,7 +1476,8 @@ namespace Match3.Presentation.Tests
                     ReportMove(new ResolutionResult(Array.Empty<TileType>()));
                 return "Out of Moves";
             }
-            int count = outcome == "AllLevelsComplete" ? Read<LevelCatalog>(flow, "catalog").Count : 1;
+            int count = outcome == "AllLevelsComplete"
+                ? Read<LevelCatalog>(flow, "catalog").Count - flow.CurrentLevelIndex : 1;
             for (int index = 0; index < count; index++)
             {
                 var progress = bootstrap.LevelProgress;
@@ -1629,6 +1630,324 @@ namespace Match3.Presentation.Tests
             Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
             Assert.That(surface.overrideSprite, Is.Not.SameAs(button.spriteState.disabledSprite));
             Assert.That(clicks, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator TouchTargets_GameplayPaddingClearsEveryColliderAcrossSafeAreas()
+        {
+            var profiles = new[]
+            {
+                (new Rect(0, 0, 1080, 1200), HudTier.Compact, 16f),
+                (new Rect(190, 0, 700, 1920), HudTier.Compact, 16f),
+                (new Rect(268, 0, 544, 1920), HudTier.Compact, 16f),
+                (new Rect(0, 0, 1080, 1920), HudTier.Regular, 4f),
+                (new Rect(120, 70, 880, 1820), HudTier.Regular, 4f),
+                (new Rect(60, 70, 940, 1850), HudTier.Regular, 4f),
+                (new Rect(88, 30, 904, 1860), HudTier.Tall, 0f),
+                (new Rect(60, 7, 940, 1910), HudTier.Tall, 0f),
+                (new Rect(0, 0, 1080, 1200), HudTier.Compact, 16f)
+            };
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            var menu = Read<Button>(hud, "gameplayMenuButton");
+            var restart = Read<Button>(hud, "restartButton");
+            foreach (var (area, tier, padding) in profiles)
+            {
+                yield return ApplySafeArea(area);
+                AssertActiveStats(tier);
+                var targets = CheckTouchPair(menu, restart, padding);
+                var cells = boardView.GetComponentsInChildren<BoxCollider2D>().Where(c => c.enabled).ToArray();
+                Assert.That(cells, Has.Length.EqualTo(64));
+                float clearance = float.PositiveInfinity;
+                foreach (var cell in cells)
+                {
+                    Bounds bounds = cell.bounds;
+                    Vector2 min = inputCamera.WorldToScreenPoint(bounds.min);
+                    Vector2 max = inputCamera.WorldToScreenPoint(bounds.max);
+                    var cellRect = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+                    foreach (var target in targets)
+                    {
+                        Assert.That(target.Overlaps(cellRect), Is.False, $"{tier} {area}: {target} vs {cellRect}");
+                        clearance = Mathf.Min(clearance, cellRect.yMin - target.yMax);
+                    }
+                }
+                Assert.That(clearance, Is.GreaterThan(0f), $"{tier} {area}: vertical collider clearance");
+                float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
+                Debug.Log(FormattableString.Invariant(
+                    $"TouchTargets {tier} safe={area} scale={scale:F6} cellPx={BoardCellPixels():F4} menu={targets[0].ToString("F4")} restart={targets[1].ToString("F4")} clearancePx={clearance:F4}"));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TouchTargets_GameplayStripsClickOnReleaseWithoutTouchingTheBoard()
+        {
+            var selected = new GridPosition(0, 0);
+            Vector2 tile = inputCamera.WorldToScreenPoint(boardView.GetTileView(selected).transform.position);
+            QueuePress(60, tile); yield return null; yield return null;
+            QueueRelease(60, tile); yield return null; yield return null;
+            Assert.That(controller.SelectedPosition, Is.EqualTo(selected));
+            var menu = Read<Button>(hud, "gameplayMenuButton");
+            var restart = Read<Button>(hud, "restartButton");
+            int id = 61;
+            foreach (var area in new[] { new Rect(0, 0, 1080, 1200), new Rect(120, 70, 880, 1820) })
+            {
+                yield return ApplySafeArea(area);
+                foreach (var (button, intent) in new[] { (menu, ConfirmationIntent.Leave), (restart, ConfirmationIntent.Restart) })
+                {
+                    foreach (var (upper, cancel) in new[] { (false, true), (false, false), (true, false) })
+                    {
+                        yield return TouchStrip(button, id++, upper, cancel);
+                        Assert.That(controller.SelectedPosition, Is.EqualTo(selected));
+                        if (cancel)
+                        {
+                            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+                            continue;
+                        }
+                        Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Confirmation));
+                        Assert.That(flow.PendingConfirmation, Is.EqualTo(intent));
+                        Assert.That(controller.enabled, Is.False);
+                        Assert.That(flow.CancelConfirmation(), Is.True);
+                        yield return null;
+                        Assert.That(controller.SelectedPosition, Is.EqualTo(selected));
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TouchTargets_MainMenuStripsSupportPlayContinuePlayAgainAndPrivacy()
+        {
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            var play = Read<Button>(menu, "playButton");
+            var privacy = Read<Button>(menu, "privacyButton");
+            yield return ApplySafeArea(new Rect(120, 70, 700, 1820));
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(flow.Confirm(), Is.True);
+            int id = 70;
+            foreach (string caption in new[] { "Play", "Continue", "Play Again" })
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                Assert.That(flow.MainMenuActionLabel, Is.EqualTo(caption));
+                Assert.That(controller.enabled, Is.False);
+                CheckTouchPair(play, privacy, 4f);
+                int before = openedUrls.Count;
+                yield return TouchStrip(privacy, id++, upper: false, cancel: true);
+                Assert.That(openedUrls.Count, Is.EqualTo(before));
+                yield return TouchStrip(privacy, id++, upper: true);
+                Assert.That(openedUrls.Skip(before), Is.EqualTo(new[] { GameFlowController.PrivacyPolicyUrl }));
+                Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
+                var progress = bootstrap.LevelProgress;
+                int expectedLevel = caption == "Continue" ? flow.Progression : 0;
+                yield return TouchStrip(play, id++, upper: false, changesSession: true);
+                AssertFreshLevel(progress);
+                Assert.That(flow.CurrentLevelIndex, Is.EqualTo(expectedLevel));
+                if (caption == "Play Again") break;
+                ReachOutcome(caption == "Play" ? "Won" : "AllLevelsComplete");
+                Assert.That(flow.ReturnToMenu(), Is.True);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TouchTargets_ConfirmationStripsRespectTheDimmerAndBothIntents()
+        {
+            yield return ApplySafeArea(new Rect(40, 30, 1000, 1860));
+            var prompt = Read<ConfirmationView>(flow, "confirmation");
+            var cancel = Read<Button>(prompt, "cancelButton");
+            var confirm = Read<Button>(prompt, "confirmButton");
+            var selected = new GridPosition(0, 0);
+            Vector2 tile = inputCamera.WorldToScreenPoint(boardView.GetTileView(selected).transform.position);
+            QueuePress(80, tile); yield return null; yield return null;
+            QueueRelease(80, tile); yield return null; yield return null;
+            Assert.That(controller.SelectedPosition, Is.EqualTo(selected));
+            int id = 81;
+            foreach (var intent in new[] { ConfirmationIntent.Restart, ConfirmationIntent.Leave })
+            {
+                bool restart = intent == ConfirmationIntent.Restart;
+                Assert.That(restart ? flow.Restart() : flow.ReturnToMenu(), Is.True);
+                yield return null;
+                CheckTouchPair(cancel, confirm, 16f);
+                yield return TapBlockedGameplayStrip(id++);
+                yield return TouchStrip(confirm, id++, upper: true, cancel: true);
+                Assert.That(flow.PendingConfirmation, Is.EqualTo(intent));
+                yield return TouchStrip(cancel, id++, upper: false);
+                Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+                Assert.That(controller.SelectedPosition, Is.EqualTo(restart ? selected : (GridPosition?)null));
+                Assert.That(restart ? flow.Restart() : flow.ReturnToMenu(), Is.True);
+                yield return null;
+                var before = bootstrap.LevelProgress;
+                yield return TouchStrip(confirm, id++, upper: false, changesSession: restart);
+                if (restart) AssertFreshLevel(before);
+                else Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TouchTargets_OutcomeStripsRespectTerminalInputGating()
+        {
+            var action = Read<Button>(hud, "playAgainButton");
+            var menu = Read<Button>(hud, "outcomeMenuButton");
+            int id = 94;
+            foreach (string outcome in new[] { "Lost", "Won", "AllLevelsComplete" })
+            {
+                ReachOutcome(outcome);
+                yield return null;
+                CheckTouchPair(action, menu, 16f);
+                yield return TapBlockedGameplayStrip(id++);
+                yield return TouchStrip(action, id++, upper: true, cancel: true);
+                Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
+                var before = bootstrap.LevelProgress;
+                int expected = outcome == "Lost" ? flow.CurrentLevelIndex : outcome == "Won" ? flow.CurrentLevelIndex + 1 : 0;
+                yield return TouchStrip(action, id++, upper: false, changesSession: true);
+                AssertFreshLevel(before);
+                Assert.That(flow.CurrentLevelIndex, Is.EqualTo(expected));
+            }
+            ReachOutcome("Won");
+            yield return null;
+            yield return TouchStrip(menu, id, upper: true);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
+            Assert.That(menu.gameObject.activeInHierarchy, Is.False);
+        }
+
+        private Rect[] CheckTouchPair(Button first, Button second, float pad)
+        {
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            var safe = ScreenRect(layout.SafeAreaRoot);
+            float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
+            var pair = new[] { first, second };
+            var targets = new Rect[2];
+            for (int i = 0; i < pair.Length; i++)
+            {
+                var image = pair[i].image;
+                var visible = ScreenRect(image.rectTransform);
+                var target = EffectiveTouchRect(image);
+                targets[i] = target;
+                Assert.That(image.raycastPadding, Is.EqualTo(new Vector4(0, -pad, 0, -pad)));
+                Assert.That(target.width, Is.EqualTo(visible.width).Within(.02f));
+                Assert.That(target.height / scale, Is.EqualTo(144f).Within(.02f));
+                Assert.That(safe.xMin <= target.xMin && safe.xMax >= target.xMax
+                    && safe.yMin <= target.yMin && safe.yMax >= target.yMax, Is.True, $"SafeArea: {image.name}");
+                var edges = new[] { new Vector2(target.center.x, target.yMin), new Vector2(target.center.x, target.yMax),
+                    new Vector2(target.xMin, target.center.y), new Vector2(target.xMax, target.center.y) };
+                var inward = new[] { Vector2.up, Vector2.down, Vector2.right, Vector2.left };
+                for (int edge = 0; edge < edges.Length; edge++)
+                {
+                    var hits = HitsAt(edges[edge] + inward[edge]);
+                    Assert.That(hits.FirstOrDefault().gameObject, Is.SameAs(image.gameObject), $"Inner edge {edge} of {image.name}");
+                    Assert.That(hits.Any(hit => hit.gameObject == pair[1 - i].image.gameObject), Is.False);
+                    Assert.That(HitsAt(edges[edge] - inward[edge]).Any(hit => hit.gameObject == image.gameObject),
+                        Is.False, $"Outer edge {edge} of {image.name}");
+                }
+                if (pad > 0)
+                    foreach (bool upper in new[] { false, true })
+                        Assert.That(HitsAt(StripPoint(image, upper)).FirstOrDefault().gameObject, Is.SameAs(image.gameObject));
+            }
+            Assert.That(targets[0].Overlaps(targets[1]), Is.False);
+            Vector2 gap = (targets[0].center + targets[1].center) * .5f;
+            Assert.That(HitsAt(gap).Any(hit => pair.Any(b => hit.gameObject == b.image.gameObject)), Is.False);
+            return targets;
+        }
+
+        private static Rect EffectiveTouchRect(Image image)
+        {
+            var rt = image.rectTransform;
+            Rect rect = rt.rect;
+            Vector4 pad = image.raycastPadding;
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(
+                new Vector3(rect.xMin + pad.x, rect.yMin + pad.y)));
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(
+                new Vector3(rect.xMax - pad.z, rect.yMax - pad.w)));
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private static List<RaycastResult> HitsAt(Vector2 point)
+        {
+            var system = EventSystem.current;
+            var hits = new List<RaycastResult>();
+            system.RaycastAll(new PointerEventData(system) { position = point }, hits);
+            return hits;
+        }
+
+        private static Vector2 StripPoint(Image image, bool upper)
+        {
+            Rect visible = ScreenRect(image.rectTransform);
+            Rect target = EffectiveTouchRect(image);
+            float y = upper ? (visible.yMax + target.yMax) * .5f : (visible.yMin + target.yMin) * .5f;
+            var point = new Vector2(visible.center.x, y);
+            Assert.That(visible.Contains(point), Is.False, "Queued touch must start outside the visible Image.");
+            Assert.That(target.Contains(point), Is.True);
+            return point;
+        }
+
+        private IEnumerator TouchStrip(Button button, int id, bool upper, bool cancel = false, bool changesSession = false)
+        {
+            var image = button.image;
+            Vector2 point = StripPoint(image, upper);
+            Assert.That(HitsAt(point).FirstOrDefault().gameObject, Is.SameAs(image.gameObject));
+            var progress = bootstrap.LevelProgress;
+            var levelFacts = (progress.MovesRemaining, progress.GoalProgress, progress.Score, progress.Status);
+            var selection = controller.SelectedPosition;
+            var mode = flow.Mode;
+            int unlocked = flow.Progression;
+            int? saved = PlayerPrefs.HasKey(progressKey) ? PlayerPrefs.GetInt(progressKey) : (int?)null;
+            var board = SnapshotBoard();
+            int clicks = 0;
+            UnityEngine.Events.UnityAction countClick = () => clicks++;
+            button.onClick.AddListener(countClick);
+            try
+            {
+                QueuePress(id, point); yield return null; yield return null;
+                Assert.That(image.overrideSprite, Is.SameAs(button.spriteState.pressedSprite));
+                Assert.That(clicks, Is.Zero);
+                Assert.That(flow.Mode, Is.EqualTo(mode));
+                Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
+                Assert.That(controller.SelectedPosition, Is.EqualTo(selection));
+                Assert.That((progress.MovesRemaining, progress.GoalProgress, progress.Score, progress.Status), Is.EqualTo(levelFacts));
+                if (cancel)
+                {
+                    Rect hit = EffectiveTouchRect(image);
+                    point.y = upper ? hit.yMax + 2 : hit.yMin - 2;
+                    Assert.That(HitsAt(point).Any(entry => entry.gameObject == image.gameObject), Is.False);
+                    input.MoveTouch(id, point, queueEventOnly: true, screen: touchscreen);
+                    yield return null; yield return null;
+                }
+                QueueRelease(id, point); yield return null; yield return null;
+                Assert.That(clicks, Is.EqualTo(cancel ? 0 : 1));
+                Assert.That(controller.IsInputLocked || bootstrap.IsBusy, Is.False, "A UI touch must not start a board swap.");
+                Assert.That(flow.Progression, Is.EqualTo(unlocked));
+                Assert.That(PlayerPrefs.HasKey(progressKey) ? PlayerPrefs.GetInt(progressKey) : (int?)null, Is.EqualTo(saved));
+                Assert.That((progress.MovesRemaining, progress.GoalProgress, progress.Score, progress.Status), Is.EqualTo(levelFacts));
+                if (cancel) Assert.That(flow.Mode, Is.EqualTo(mode));
+                if (!changesSession)
+                {
+                    Assert.That(bootstrap.LevelProgress, Is.SameAs(progress));
+                    Assert.That(controller.SelectedPosition, Is.EqualTo(selection));
+                    Assert.That(SnapshotBoard(), Is.EqualTo(board));
+                }
+            }
+            finally { button.onClick.RemoveListener(countClick); }
+        }
+
+        private (GridPosition position, TileType type, Vector3 center)[] SnapshotBoard() =>
+            boardView.GetComponentsInChildren<TileView>().Select(view => (view.Position, view.Type, view.transform.position)).ToArray();
+
+        private IEnumerator TapBlockedGameplayStrip(int id)
+        {
+            var restart = Read<Button>(hud, "restartButton");
+            Vector2 point = StripPoint(restart.image, true);
+            var dimmer = HitsAt(point).FirstOrDefault().gameObject;
+            Assert.That(dimmer, Is.Not.Null);
+            Assert.That(dimmer.name, Is.EqualTo(flow.Mode == GameFlowMode.Confirmation ? "ConfirmationDimmer" : "OutcomeDimmer"));
+            Assert.That(restart.interactable || controller.enabled, Is.False);
+            var mode = flow.Mode;
+            var session = bootstrap.LevelProgress;
+            var selection = controller.SelectedPosition;
+            var board = SnapshotBoard();
+            QueuePress(id, point); yield return null; yield return null;
+            QueueRelease(id, point); yield return null; yield return null;
+            Assert.That(flow.Mode, Is.EqualTo(mode));
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(session));
+            Assert.That(controller.SelectedPosition, Is.EqualTo(selection));
+            Assert.That(SnapshotBoard(), Is.EqualTo(board));
         }
 
         private void QueuePress(int id, Vector2 position)
