@@ -1694,6 +1694,60 @@ Physical S23 validation remains in 18.5 and device profiling in Phase 19.
 Store screenshots still require an accuracy review before Closed Testing
 promotion.
 
+### 18.3.5 — Accessibility closeout (2026-12-14)
+
+Claude completed the independent final review with no blocking findings.
+Phase 18.3 is technically accepted. The review handoff confirms the
+Orbital Energy matching exercise and personal acceptance of the 13%
+selection tint. Personal review of the specific 18.3.2c gameplay, goal
+and motion captures remains pending.
+
+- **Gem identity.** Six precomposited Orbital Energy sprites give normal
+  gems and goal icons a shared non-color cue across all three HUD tiers.
+  The 47.07 px Compact goal comparisons cover normal, grayscale and
+  simulated protan, deutan and tritan vision. Motion samples cover swaps,
+  clearing, falls, refill and special effects. Precompositing keeps each
+  mark attached to its gem without additional renderers or sorting groups.
+- **Rendering and texture cost.** The matched idle Editor comparison
+  stayed at 88 draw calls, 20 SetPass calls, 65 SRP Batcher draws and 65
+  active SpriteRenderers. Total batches could not be measured. Recursive
+  scene dependencies replaced six original gem textures with six derived
+  textures. Both RGBA32 sets are approximately 8 MiB at full mip resolution.
+  Editor Very Low uses mip limit 1. Android defaults to Medium with limit
+  0. Packaged texture content and device residency remain unverified.
+- **Selection.** The existing white brackets and the approved 13% unlit
+  underlay share the same selection state. One 56.25 KiB raw texture is
+  shared. Each tile adds one GameObject, Transform and SpriteRenderer,
+  with at most one underlay visible. The matched images showed zero
+  changed pixels outside the selected cell. Phase 19 retains tile creation
+  and destruction, inactive-component memory and rendering profiling.
+- **Touch targets.** Tier-derived gameplay padding and fixed Menu and
+  modal padding reach 144 u in supported profiles. Actual raycasts and
+  queued touches verified target boundaries, single actions on release,
+  cancellation and board isolation. All 64 board colliders were clear of
+  the expanded gameplay controls in each tested layout. Keep the
+  26.24 px short Compact clearance for physical usability checks in 18.5
+  and the 640 u modal-card overflow at synthetic 544 u as a separate
+  existing limitation. Preserve the 128 u Privacy Policy minimum.
+
+**Official full regression baseline.** Each suite ran once against
+`9d1f2ca` at Android/1080×1920. EditMode passed 830/830 and PlayMode
+passed 497/500, for 1,327 successful tests and zero failures. The three
+explicit timing skips are 30, 60 and 120 fps. The five added PlayMode cases
+are the touch-target tests. Both documented Restart cases passed. All
+WatchList entries remain active. If the Restart assertion recurs, stop
+immediately, preserve the first failure and propose the controlled
+comparison against `ba282de`.
+
+**Evidence and cleanup.** All 24 manifest hashes were verified under
+`Builds/Validation/Phase18_3/step18_3_5/` (ignored), including the full XML
+files, coverage map, Console logs and final readback. Existing captures
+covered the Editor criteria. Final SampleScene was clean and idle at
+Android/1080×1920, Very Low quality, progression 1, Run In Background
+off and the existing MCP preferences. The Game view had zero custom
+presets. Phase 18.5 retains physical touch and rendering validation.
+Check store-listing accuracy before Closed Testing promotion.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
