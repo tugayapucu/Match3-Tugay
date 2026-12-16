@@ -30,6 +30,7 @@ namespace Match3.Presentation.Tests
         private GameFlowController flow;
         private string progressKey;
         private List<string> openedUrls;
+        private List<string> playbackCommands;
         private UnityEngine.Events.UnityAction<Scene, LoadSceneMode> sceneLoaded;
         private float sceneLoadedHudAlpha;
         private (bool regular, bool compact, bool tall, float height, float alpha) firstMenuHud;
@@ -49,6 +50,18 @@ namespace Match3.Presentation.Tests
                 if (loaded.name != "SampleScene") return;
                 flow = loaded.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<GameFlowController>(true)).Single();
+                var sound = Read<BoardBootstrap>(flow, "bootstrap").SoundEffects;
+                Assert.That(sound, Is.Not.Null);
+                Assert.That(sound.isActiveAndEnabled, Is.True);
+                var special = Read<AudioSource>(sound, "specialSource");
+                playbackCommands = new List<string>();
+                sound.enabled = false;
+                typeof(GameSoundEffects).GetField("preference", Fields).SetValue(sound,
+                    new SoundPreference(progressKey + ".sound"));
+                typeof(GameSoundEffects).GetField("playbackOverride", Fields).SetValue(sound,
+                    (Action<AudioSource, AudioClip>)((source, clip) => playbackCommands.Add(
+                        clip != null ? clip.name : source == special ? "stop-special" : "stop-shared")));
+                sound.enabled = true;
                 flow.Initialize(new ProgressionStore(Read<LevelCatalog>(flow, "catalog").Count, progressKey),
                     url => openedUrls.Add(url));
                 // Check visibility before the first frame, even if the Canvas scale is still settling.
@@ -88,7 +101,57 @@ namespace Match3.Presentation.Tests
                 yield return SceneManager.UnloadSceneAsync(scene);
             }
             input?.TearDown();
-            if (progressKey != null) { PlayerPrefs.DeleteKey(progressKey); PlayerPrefs.Save(); }
+            if (progressKey != null)
+            {
+                PlayerPrefs.DeleteKey(progressKey);
+                PlayerPrefs.DeleteKey(progressKey + ".sound");
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Audio_OnlyAcceptedReleaseRequestsUiTick()
+        {
+            var sound = bootstrap.SoundEffects;
+            Assert.That(scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<GameSoundEffects>(true)),
+                Is.EqualTo(new[] { sound }));
+            Assert.That(sound.isActiveAndEnabled, Is.True);
+            playbackCommands.Clear();
+            Assert.That(flow.Restart(), Is.True);
+            Assert.That(flow.CancelConfirmation(), Is.True);
+            Assert.That(playbackCommands, Is.EqualTo(new[] { "ui-soft", "ui-soft" }));
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(sound.isActiveAndEnabled, Is.True, "Confirmation keeps the same audio owner.");
+            Assert.That(flow.Confirm(), Is.True);
+            Assert.That(sound.isActiveAndEnabled, Is.True, "Main Menu keeps the same audio owner.");
+            yield return null;
+            var play = Read<Button>(Read<MainMenuView>(flow, "mainMenu"), "playButton");
+            Vector2 point = ScreenRect((RectTransform)play.transform).center;
+            playbackCommands.Clear();
+
+            QueuePress(91, point); yield return null; yield return null;
+            Assert.That(playbackCommands, Is.Empty);
+            QueueRelease(91, new Vector2(10f, 10f)); yield return null; yield return null;
+            Assert.That(playbackCommands, Is.Empty);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
+            play.interactable = false;
+            QueuePress(92, point); yield return null; yield return null;
+            QueueRelease(92, point); yield return null; yield return null;
+            Assert.That(playbackCommands, Is.Empty);
+            play.interactable = true;
+
+            QueuePress(93, point); yield return null; yield return null;
+            Assert.That(playbackCommands, Is.Empty);
+            QueueRelease(93, point); yield return null; yield return null;
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+            Assert.That(controller.SelectedPosition, Is.Null);
+            Assert.That(playbackCommands, Is.EqualTo(new[] { "stop-special", "stop-shared", "ui-soft" }));
+            int moves = bootstrap.LevelProgress.MovesRemaining;
+            for (int i = 0; i < moves; i++)
+                ReportMove(new ResolutionResult(Array.Empty<TileType>()));
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
+            Assert.That(bootstrap.SoundEffects, Is.SameAs(sound));
+            Assert.That(sound.isActiveAndEnabled, Is.True);
         }
 
         [UnityTest]
