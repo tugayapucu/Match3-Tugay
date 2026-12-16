@@ -17,6 +17,7 @@ namespace Match3.Presentation.Tests
         private TestMainMenu menu;
         private TestConfirmation prompt;
         private static readonly int[] StoredFlowProgress = { -1, 0, 1, 2, 99 };
+        private static readonly string[] OutcomeNavigations = { "Next", "Retry", "Play Again", "Menu" };
 
         private void PrepareFlow(int saved = 0, bool emptyCatalog = false)
         {
@@ -199,6 +200,52 @@ namespace Match3.Presentation.Tests
             AssertFlowLevelDisplay(1); // Next after the accepted win.
             Assert.That(CurrentBoard(), Is.Not.SameAs(board));
             Assert.That(PlayerPrefs.GetInt(flowKey), Is.EqualTo(1), "Next navigates; it does not save.");
+        }
+
+        [UnityTest]
+        public IEnumerator OutcomeCue_OnceThenAcceptedNavigationStopsBeforeTick(
+            [ValueSource(nameof(OutcomeNavigations))] string navigation)
+        {
+            using var audio = new AudioCueProbe();
+            typeof(BoardBootstrap).GetField("soundEffects", Fields).SetValue(bootstrap, audio.Owner);
+            PrepareFlow(navigation == "Play Again" ? 1 : 0);
+            InitializeFlow();
+            Assert.That(flow.Play(), Is.True);
+            yield return null;
+            audio.Commands.Clear();
+
+            bool won = navigation != "Retry";
+            if (won)
+                ReportValidMove(navigation == "Play Again" ? TileType.Blue : TileType.Red);
+            else
+            {
+                ReportValidMove(TileType.Green);
+                Assert.That(audio.Commands, Is.Empty, "A nonterminal move is not an outcome.");
+                ReportValidMove(TileType.Green);
+            }
+            string outcomeCue = won ? "victory" : "defeat";
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
+            var terminal = (Action<LevelStatus>)typeof(BoardBootstrap).GetField("onLevelEnded", Fields).GetValue(bootstrap);
+            terminal(won ? LevelStatus.Won : LevelStatus.Lost);
+            Assert.That(flow.Play() || flow.Restart() || flow.CancelConfirmation() || flow.Confirm(), Is.False);
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "stop-special", "stop-shared", outcomeCue }));
+            int saved = PlayerPrefs.GetInt(flowKey);
+
+            Func<bool> navigate = navigation switch
+            {
+                "Next" => flow.Next,
+                "Retry" => flow.Retry,
+                "Play Again" => flow.PlayAgain,
+                "Menu" => flow.ReturnToMenu,
+                _ => throw new ArgumentOutOfRangeException(nameof(navigation))
+            };
+            Assert.That(navigate(), Is.True);
+            Assert.That(flow.Mode, Is.EqualTo(navigation == "Menu" ? GameFlowMode.MainMenu : GameFlowMode.Playing));
+            Assert.That(PlayerPrefs.GetInt(flowKey), Is.EqualTo(saved));
+            Assert.That(audio.Commands, Is.EqualTo(new[]
+            {
+                "stop-special", "stop-shared", outcomeCue, "stop-special", "stop-shared", "button"
+            }));
         }
 
         [UnityTest]

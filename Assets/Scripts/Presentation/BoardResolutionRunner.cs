@@ -17,12 +17,13 @@ namespace Match3.Presentation
         private readonly Random targetingRandom;
         private readonly float fallDuration;
         private readonly float refillDuration;
+        private readonly GameSoundEffects soundEffects;
 
         // `random` is owned by the caller, so every refill in the game continues one reproducible sequence.
         // The palette itself is validated by Core (generation at startup and Refill on use).
         public BoardResolutionRunner(
             Board board, BoardView boardView, IReadOnlyList<TileType> palette, Random random,
-            float fallDuration, float refillDuration, Random targetingRandom)
+            float fallDuration, float refillDuration, Random targetingRandom, GameSoundEffects soundEffects = null)
         {
             if (board == null)
             {
@@ -71,6 +72,7 @@ namespace Match3.Presentation
             this.targetingRandom = targetingRandom;
             this.fallDuration = fallDuration;
             this.refillDuration = refillDuration;
+            this.soundEffects = soundEffects;
         }
 
         // Runs until MatchFinder finds nothing. The caller keeps input locked for the whole time.
@@ -117,6 +119,7 @@ namespace Match3.Presentation
             // Collected across every round, so one player move produces one result.
             var cleared = new List<TileType>();
             bool firstScan = true;
+            int cascade = 0;
             while (true)
             {
                 bool removedByEffects = false;
@@ -125,7 +128,8 @@ namespace Match3.Presentation
                     // Plan the complete chain on the stable Board before removing anything.
                     var plan = SpecialEffects.Plan(board, move.InitialActivations, targetingRandom);
                     // Show the supplied chain, effect by effect, while its views still exist; input remains locked.
-                    yield return boardView.AnimateSpecialEffects(plan);
+                    yield return boardView.AnimateSpecialEffects(plan,
+                        soundEffects == null ? null : soundEffects.RequestSpecial);
                     AddNormalClears(cleared, BoardResolution.ClearCells(board, plan.RemovedPositions));
                     if (plan.RemovedPositions.Count > 0)
                     {
@@ -153,6 +157,18 @@ namespace Match3.Presentation
                 BoardResolution.PlaceSpecials(board, creations);
                 if (analysis.MatchedPositions.Count > 0)
                 {
+                    if (creations.Count == 0)
+                    {
+                        soundEffects?.Request(cascade switch
+                        {
+                            0 => GameSoundEffects.SharedCue.Clear,
+                            1 => GameSoundEffects.SharedCue.Cascade1,
+                            2 => GameSoundEffects.SharedCue.Cascade2,
+                            3 => GameSoundEffects.SharedCue.Cascade3,
+                            _ => GameSoundEffects.SharedCue.Cascade4
+                        });
+                    }
+
                     // The Board is already ahead (cleared, specials placed); the old views shrink and fade first.
                     // Visual delay only: input stays locked by the caller, and nothing is scored until the move ends.
                     yield return boardView.AnimateClearViews(analysis.MatchedPositions);
@@ -160,12 +176,16 @@ namespace Match3.Presentation
 
                 boardView.RemoveViews(analysis.MatchedPositions);
                 boardView.PlaceSpecialViews(creations);
+                if (creations.Count > 0)
+                    soundEffects?.Request(GameSoundEffects.SharedCue.Create);
 
                 var moves = BoardResolution.ApplyGravity(board);
                 yield return boardView.AnimateFalls(moves, fallDuration);
 
                 var spawns = BoardResolution.Refill(board, palette, random);
                 yield return boardView.AnimateRefill(spawns, refillDuration);
+                // Every completed refill advances the pitch, including a special-only round.
+                cascade = Math.Min(cascade + 1, 4);
 
                 // Refill may have created new patterns; the same loop handles every cascade.
             }

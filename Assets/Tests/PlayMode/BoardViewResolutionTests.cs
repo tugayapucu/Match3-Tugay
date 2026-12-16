@@ -1141,12 +1141,13 @@ namespace Match3.Presentation.Tests
         [UnityTest]
         public IEnumerator Runner_DisjointGroups_CreateTwoSpecialsAndKeepSurvivorIdentity()
         {
+            using var audio = new AudioCueProbe();
             var board = CreateBoard("RRRRBGGGG");
             boardView.Render(board);
             var survivor = boardView.GetTileView(new GridPosition(4, 0));
             int callbacks = 0;
             yield return new BoardResolutionRunner(board, boardView, FullPalette,
-                new ScriptedRandom(1, 2, 3, 2, 0, 3), 0f, 0f, new System.Random(2)).ResolveUntilStable(result =>
+                new ScriptedRandom(1, 2, 3, 2, 0, 3), 0f, 0f, new System.Random(2), audio.Owner).ResolveUntilStable(result =>
                 {
                     callbacks++;
                     Assert.That(result.ClearedCount, Is.EqualTo(8));
@@ -1158,6 +1159,7 @@ namespace Match3.Presentation.Tests
             Assert.That(board.GetTile(new GridPosition(6, 0)), Is.EqualTo(TileType.HorizontalRocket));
             Assert.That(boardView.GetTileView(new GridPosition(4, 0)), Is.SameAs(survivor));
             AssertViewsMatchBoard(board);
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "create" }));
         }
 
         [UnityTest]
@@ -1430,6 +1432,7 @@ namespace Match3.Presentation.Tests
         [UnityTest]
         public IEnumerator Runner_MixedChain_ReportsExactDeduplicatedColorsAndRefillsEveryView()
         {
+            using var audio = new AudioCueProbe();
             var board = CreateBoard("RGB", "GFL", "HVT");
             boardView.Render(board);
             var origin = new GridPosition(0, 0);
@@ -1437,7 +1440,7 @@ namespace Match3.Presentation.Tests
             int callbacks = 0;
 
             yield return new BoardResolutionRunner(board, boardView, FullPalette,
-                new ScriptedRandom(2, 1, 0, 3, 2, 1, 5, 3, 2), 0.05f, 0.05f, new ScriptedRandom())
+                new ScriptedRandom(2, 1, 0, 3, 2, 1, 5, 3, 2), 0.05f, 0.05f, new ScriptedRandom(), audio.Owner)
                 .ResolveUntilStable(move, result =>
                 {
                     callbacks++;
@@ -1448,6 +1451,42 @@ namespace Match3.Presentation.Tests
             Assert.That(callbacks, Is.EqualTo(1));
             Assert.That(ReadTiles(board), Is.EqualTo(ReadTiles(CreateBoard("RGB", "GBY", "BYO"))));
             Assert.That(CountActiveViews(), Is.EqualTo(9));
+            AssertViewsMatchBoard(board);
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "beam", "beam", "nova", "wisp", "spectrumCore" }));
+            for (int i = 1; i < audio.Frames.Count; i++)
+                Assert.That(audio.Frames[i], Is.GreaterThan(audio.Frames[i - 1]));
+        }
+
+        [UnityTest]
+        public IEnumerator SequentialBeamOrientations_ReceiveTwoActivationRequests()
+        {
+            using var audio = new AudioCueProbe();
+            var board = CreateBoard("HV");
+            boardView.Render(board);
+            var plan = SpecialEffects.Plan(board, new[] { new SpecialActivation(new GridPosition(0, 0)) });
+            Assert.That(plan.Effects.Count, Is.EqualTo(2));
+
+            yield return boardView.AnimateSpecialEffects(plan, audio.Owner.RequestSpecial);
+
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "beam", "beam" }));
+            Assert.That(audio.Frames[1], Is.GreaterThan(audio.Frames[0]));
+            Assert.That(ReadTiles(board), Is.EqualTo(ReadTiles(CreateBoard("HV"))));
+        }
+
+        [UnityTest]
+        public IEnumerator SixResolvingRounds_CascadeFourRemainsCapped()
+        {
+            using var audio = new AudioCueProbe();
+            var board = CreateBoard("RRR");
+            boardView.Render(board);
+            var refill = new ScriptedRandom(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2);
+            ResolutionResult result = null;
+            yield return new BoardResolutionRunner(board, boardView, FullPalette, refill, 0f, 0f,
+                new ScriptedRandom(), audio.Owner).ResolveUntilStable(resolved => result = resolved);
+
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "clear", "cascade1", "cascade2", "cascade3", "cascade4", "cascade4" }));
+            Assert.That(result.ClearedCount, Is.EqualTo(18));
+            Assert.That(MatchFinder.FindMatches(board), Is.Empty);
             AssertViewsMatchBoard(board);
         }
 
@@ -1984,6 +2023,68 @@ namespace Match3.Presentation.Tests
             }
 
             return tiles;
+        }
+    }
+
+    // The real driver maps cues and enforces its lifecycle. Only device playback is intercepted.
+    internal sealed class AudioCueProbe : IDisposable
+    {
+        private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        private readonly GameObject root;
+        private readonly List<AudioClip> clips = new();
+        private readonly string key = "Match3.Tests.Playback." + Guid.NewGuid().ToString("N");
+        private readonly float listenerVolume = AudioListener.volume;
+
+        public GameSoundEffects Owner { get; }
+        public List<string> Commands { get; } = new();
+        public List<int> Frames { get; } = new();
+
+        public AudioCueProbe()
+        {
+            root = new GameObject("Playback test");
+            root.SetActive(false);
+            var special = root.AddComponent<AudioSource>();
+            var shared = root.AddComponent<AudioSource>();
+            Owner = root.AddComponent<GameSoundEffects>();
+            Assign("specialSource", special);
+            Assign("sharedSource", shared);
+            Assign("preference", new SoundPreference(key));
+            Assign("playbackOverride", (Action<AudioSource, AudioClip>)((source, clip) =>
+            {
+                Commands.Add(clip != null ? clip.name : source == special ? "stop-special" : "stop-shared");
+                Frames.Add(Time.frameCount);
+            }));
+            foreach (var name in new[]
+            {
+                "beam", "wisp", "nova", "spectrumCore", "select", "swap", "rollback", "clear",
+                "cascade1", "cascade2", "cascade3", "cascade4", "create", "button", "victory", "defeat"
+            })
+            {
+                var clip = AudioClip.Create(name, 480, 1, 48000, false);
+                clips.Add(clip);
+                Assign(name, clip);
+            }
+            root.SetActive(true);
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Object.DestroyImmediate(root);
+                foreach (var clip in clips)
+                    Object.DestroyImmediate(clip);
+            }
+            finally
+            {
+                AudioListener.volume = listenerVolume;
+                PlayerPrefs.DeleteKey(key);
+            }
+        }
+
+        private void Assign(string field, object value)
+        {
+            typeof(GameSoundEffects).GetField(field, Fields).SetValue(Owner, value);
         }
     }
 }

@@ -17,6 +17,7 @@ namespace Match3.Presentation
         private BoardView boardView;
         private Camera inputCamera;
         private BoardResolutionRunner resolution;
+        private GameSoundEffects soundEffects;
         // Receives the facts of each finished valid move; the receiver decides what they mean (moves, score, goal).
         private Action<ResolutionResult> onValidMoveResolved;
         // Told true when an accepted move starts and false once it has completely finished (e.g. for a restart button).
@@ -43,7 +44,7 @@ namespace Match3.Presentation
         // and who to tell when a move starts and ends.
         public void Initialize(
             Board board, BoardView boardView, Camera camera, BoardResolutionRunner resolution,
-            Action<ResolutionResult> onValidMoveResolved, Action<bool> onBusyChanged)
+            Action<ResolutionResult> onValidMoveResolved, Action<bool> onBusyChanged, GameSoundEffects soundEffects = null)
         {
             if (board == null)
             {
@@ -86,6 +87,7 @@ namespace Match3.Presentation
             this.boardView = boardView;
             inputCamera = camera;
             this.resolution = resolution;
+            this.soundEffects = soundEffects;
             this.onValidMoveResolved = onValidMoveResolved;
             this.onBusyChanged = onBusyChanged;
             selectedPosition = null;
@@ -256,12 +258,14 @@ namespace Match3.Presentation
 
             // A release can be the first sample that crosses the threshold.
             HandlePointerMove(screenPosition);
+            bool startedSelection = false;
             if (gestureStartPosition.HasValue && !gestureRejectedUntilRelease)
             {
                 GridPosition tapped = gestureStartPosition.Value;
                 if (!selectedPosition.HasValue)
                 {
                     selectedPosition = tapped;
+                    startedSelection = true;
                 }
                 else if (selectedPosition.Value == tapped)
                 {
@@ -276,6 +280,8 @@ namespace Match3.Presentation
 
             ClearGesture();
             RefreshSelectionCue();
+            if (startedSelection)
+                soundEffects?.Request(GameSoundEffects.SharedCue.Select);
         }
 
         private void RefreshSelectionCue()
@@ -346,6 +352,7 @@ namespace Match3.Presentation
             GridPosition first = move.First;
             GridPosition second = move.Second;
             // Both outcomes animate forward, so the player sees the attempted move.
+            soundEffects?.Request(GameSoundEffects.SharedCue.Swap);
             yield return boardView.AnimateSwap(first, second, swapDuration);
 
             if (move.Kind != SwapKind.Invalid)
@@ -364,6 +371,7 @@ namespace Match3.Presentation
                 // Cannot fail: these same adjacent cells were just swapped.
                 board.TrySwapAdjacent(first, second);
                 // The same call sends both visuals home, because the lookup was updated by the forward swap.
+                soundEffects?.Request(GameSoundEffects.SharedCue.Rollback);
                 yield return boardView.AnimateSwap(first, second, swapDuration);
             }
 

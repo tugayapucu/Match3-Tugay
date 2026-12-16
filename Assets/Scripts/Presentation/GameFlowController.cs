@@ -92,6 +92,7 @@ namespace Match3.Presentation
         public bool OpenPrivacyPolicy()
         {
             if (Mode != GameFlowMode.MainMenu || bootstrap.IsBusy) return false;
+            bootstrap.SoundEffects?.Request(GameSoundEffects.SharedCue.Button);
             openUrl(PrivacyPolicyUrl);
             return true;
         }
@@ -147,6 +148,7 @@ namespace Match3.Presentation
             Mode = GameFlowMode.Confirmation;
             hud.SetGameplayActionsAvailable(false);
             confirmation.Show(intent);
+            bootstrap.SoundEffects?.Request(GameSoundEffects.SharedCue.Button);
             return true;
         }
 
@@ -158,6 +160,7 @@ namespace Match3.Presentation
             confirmation.Hide();
             hud.SetGameplayActionsAvailable(true);
             bootstrap.SetInputAvailable(true);
+            bootstrap.SoundEffects?.Request(GameSoundEffects.SharedCue.Button);
             return true;
         }
 
@@ -179,6 +182,7 @@ namespace Match3.Presentation
             hud.SetGameplayActionsAvailable(true);
             hud.SetVisible(false);
             mainMenu.Show(MainMenuActionLabel);
+            bootstrap.SoundEffects?.PlayAcceptedNavigation();
         }
 
         private void StartSession(int index)
@@ -194,6 +198,7 @@ namespace Match3.Presentation
             hud.SetGameplayActionsAvailable(true);
             hud.SetVisible(true);
             bootstrap.SetInputAvailable(true);
+            bootstrap.SoundEffects?.PlayAcceptedNavigation();
         }
 
         private void HandleLevelEnded(LevelStatus status)
@@ -210,6 +215,7 @@ namespace Match3.Presentation
                 : CurrentLevelIndex + 1 < catalog.Count ? "Level Complete!" : "All Levels Complete",
                 status == LevelStatus.Lost ? "Retry"
                 : CurrentLevelIndex + 1 < catalog.Count ? "Next Level" : "Play Again");
+            bootstrap.SoundEffects?.PresentOutcome(status == LevelStatus.Won);
             // Bootstrap's existing busy callback enables the outcome action only after FinishSwap unlocks.
         }
 

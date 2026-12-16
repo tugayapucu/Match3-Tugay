@@ -31,6 +31,7 @@ namespace Match3.Presentation
         [SerializeField] private Camera inputCamera;
         // Shows moves, score, goal and outcome, and offers Restart.
         [SerializeField] private LevelHudView levelHud;
+        [SerializeField] private GameSoundEffects soundEffects;
 
         // The current session's authoritative instance, shared by the view, input and resolution runner.
         private Board board;
@@ -47,6 +48,7 @@ namespace Match3.Presentation
         // Null until a session is created; replaced on every successful StartLevel, including same-level retry.
         public LevelProgress LevelProgress => levelProgress;
         public bool IsBusy => inputController != null && inputController.IsInputLocked;
+        public GameSoundEffects SoundEffects => soundEffects;
 
         // Unity calls Start once, before the first frame, after every object's Awake.
         private void Start()
@@ -133,7 +135,7 @@ namespace Match3.Presentation
             var newRefillRandom = new System.Random(definition.Seed);
             var targetingRandom = new System.Random(unchecked(definition.Seed ^ 0x5EED1234));
             var resolution = new BoardResolutionRunner(
-                newBoard, boardView, palette, newRefillRandom, fallDuration, refillDuration, targetingRandom);
+                newBoard, boardView, palette, newRefillRandom, fallDuration, refillDuration, targetingRandom, soundEffects);
 
             // Cycle enabled input so OnEnable re-arms the same-update UI-tap guard for the new session.
             inputController.enabled = false;
@@ -147,7 +149,7 @@ namespace Match3.Presentation
             // Pass the same authoritative instance after its tile visuals have been created.
             // Initialize replaces the callback (it is never added twice) and clears any selection.
             inputController.Initialize(
-                board, boardView, inputCamera, resolution, HandleValidMoveResolved, HandleBusyChanged);
+                board, boardView, inputCamera, resolution, HandleValidMoveResolved, HandleBusyChanged, soundEffects);
             ApplyInputAvailability();
             levelHud.Show(levelProgress);
             levelHud.SetRestartAvailable(true);

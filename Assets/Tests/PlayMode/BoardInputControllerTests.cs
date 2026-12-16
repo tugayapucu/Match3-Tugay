@@ -41,6 +41,7 @@ namespace Match3.Presentation.Tests
         // Every busy notification in order: "busy", "free", or "free-early" if the controller was not yet settled.
         private List<string> busyChanges;
         private InputTestFixture touchInput;
+        private AudioCueProbe audio;
 
         [SetUp]
         public void SetUp()
@@ -90,6 +91,8 @@ namespace Match3.Presentation.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            audio?.Dispose();
+            audio = null;
             Object.Destroy(boardObject);
             Object.Destroy(tileTemplate);
             Object.Destroy(cameraObject);
@@ -123,6 +126,7 @@ namespace Match3.Presentation.Tests
         [TestCase(0, 2)]
         public void HandlePointerDown_NonAdjacentSecondSelection_KeepsFirstSelectionAndBoard(int x, int y)
         {
+            ObservePlayback();
             var first = new GridPosition(0, 0);
             var before = ReadTiles();
             Click(first);
@@ -134,6 +138,7 @@ namespace Match3.Presentation.Tests
             Assert.That(ReadTiles(), Is.EqualTo(before));
             AssertViewsMatchBoard();
             Assert.That(busyChanges, Is.Empty, "A rejected click is not a move.");
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "select" }));
         }
 
         [Test]
@@ -423,6 +428,7 @@ namespace Match3.Presentation.Tests
         [Test]
         public void Update_TouchTap_SelectsOnReleaseWithoutChangingBoard()
         {
+            ObservePlayback();
             var touchscreen = CreateTouchscreen();
             var first = new GridPosition(0, 0);
             var before = ReadTiles();
@@ -433,12 +439,14 @@ namespace Match3.Presentation.Tests
             SendTouchState(touchscreen, 1, TouchPhase.Moved, first);
             SendTouchState(touchscreen, 1, TouchPhase.Stationary, first);
             Assert.That(controller.SelectedPosition, Is.Null);
+            Assert.That(audio.Commands, Is.Empty);
             SendTouchState(touchscreen, 1, TouchPhase.Ended, first);
 
             Assert.That(controller.SelectedPosition, Is.EqualTo(first));
             Assert.That(controller.IsInputLocked, Is.False);
             Assert.That(ReadTiles(), Is.EqualTo(before));
             Assert.That(busyChanges, Is.Empty);
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "select" }));
         }
 
         [UnityTest]
@@ -492,6 +500,7 @@ namespace Match3.Presentation.Tests
         [UnityTest]
         public IEnumerator Update_TwoTouchTaps_WithoutAMatch_RollBack()
         {
+            ObservePlayback();
             var touchscreen = CreateTouchscreen();
             var first = new GridPosition(0, 0);
             var second = new GridPosition(1, 0);
@@ -511,6 +520,8 @@ namespace Match3.Presentation.Tests
             Assert.That(SnapshotViews(), Is.EqualTo(beforeViews));
             Assert.That(reportedResults, Is.Empty);
             Assert.That(busyChanges, Is.EqualTo(new[] { "busy", "free" }));
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "select", "swap", "rollback" }));
+            Assert.That(audio.Frames[2], Is.GreaterThan(audio.Frames[1]));
         }
 
         [UnityTest]
@@ -1125,6 +1136,7 @@ namespace Match3.Presentation.Tests
         [UnityTest]
         public IEnumerator SpecialSwap_TwoSpecialsAndLongMixedChain_CostOneMoveWithoutBonus()
         {
+            ObservePlayback();
             UseLevel(3, TileType.Green, 10);
             SetBoard(new ScriptedRandom(2, 1, 0, 3, 2, 1, 5, 3, 2), "RGB", "GFL", "HVT");
 
@@ -1133,6 +1145,7 @@ namespace Match3.Presentation.Tests
 
             AssertLevel(2, 400, 2, LevelStatus.Playing);
             Assert.That(reportedResults[0].ClearedCount, Is.EqualTo(4), "Five activated specials give no color bonus.");
+            Assert.That(audio.Commands, Is.EqualTo(new[] { "select", "swap", "beam", "beam", "nova", "wisp", "spectrumCore" }));
         }
 
         [UnityTest]
@@ -1545,7 +1558,7 @@ namespace Match3.Presentation.Tests
             }
 
             boardView.Render(board);
-            controller.Initialize(board, boardView, inputCamera, CreateRunner(refillRandom), onValidMoveResolved, RecordBusy);
+            controller.Initialize(board, boardView, inputCamera, CreateRunner(refillRandom), onValidMoveResolved, RecordBusy, audio?.Owner);
             Physics2D.SyncTransforms();
         }
 
@@ -1600,7 +1613,15 @@ namespace Match3.Presentation.Tests
 
         private BoardResolutionRunner CreateRunner(System.Random refillRandom)
         {
-            return new BoardResolutionRunner(board, boardView, Palette, refillRandom, ResolutionDuration, ResolutionDuration, new System.Random(2));
+            return new BoardResolutionRunner(board, boardView, Palette, refillRandom, ResolutionDuration, ResolutionDuration,
+                new System.Random(2), audio?.Owner);
+        }
+
+        private void ObservePlayback()
+        {
+            audio = new AudioCueProbe();
+            controller.Initialize(board, boardView, inputCamera, CreateRunner(new System.Random(1)),
+                onValidMoveResolved, RecordBusy, audio.Owner);
         }
 
         // The tile layout described by text rows (rows[0] is the top row), for comparing with ReadTiles().
