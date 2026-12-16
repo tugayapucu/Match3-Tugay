@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Match3.Core;
 using UnityEngine;
 
 namespace Match3.Presentation
@@ -35,7 +36,8 @@ namespace Match3.Presentation
 
         // BoardView validates the durations and resolves every view before calling this helper.
         // One flat iterator (no nested coroutines), so each MoveNext is exactly one frame.
-        public static IEnumerator Animate(Step[] steps, float durationPerStep, float flightDuration)
+        public static IEnumerator Animate(
+            Step[] steps, float durationPerStep, float flightDuration, System.Action<TileType> onActivationStarted)
         {
             if (steps.Length == 0 || durationPerStep <= 0f)
             {
@@ -62,6 +64,7 @@ namespace Match3.Presentation
             foreach (var step in steps)
             {
                 // Local burst: start fully grown, then settle; even a one-frame effect is visible.
+                onActivationStarted?.Invoke(step.Origin.Type);
                 for (float elapsed = 0f; elapsed < durationPerStep; elapsed += Time.deltaTime)
                 {
                     float strength = 1f - elapsed / durationPerStep;

@@ -158,7 +158,7 @@ namespace Match3.Presentation
         // Wisp's target are never recomputed). A Wisp's RemoteTarget is left out of its local pop: a temporary copy
         // flies there, then the target pops. No RemoteTarget means no flight. Everything is checked before anything
         // changes.
-        public IEnumerator AnimateSpecialEffects(SpecialEffectPlan plan)
+        public IEnumerator AnimateSpecialEffects(SpecialEffectPlan plan, Action<TileType> onActivationStarted = null)
         {
             if (plan == null)
             {
@@ -206,7 +206,7 @@ namespace Match3.Presentation
                 steps[i] = new SpecialEffectFeedback.Step(origin, highlighted.ToArray(), flightEnd, target);
             }
 
-            return SpecialEffectFeedback.Animate(steps, specialActivationDuration, wispFlightDuration);
+            return SpecialEffectFeedback.Animate(steps, specialActivationDuration, wispFlightDuration, onActivationStarted);
         }
 
         // A hole has no view (cleared) or a hidden Empty view (initial render); neither is shown as affected.

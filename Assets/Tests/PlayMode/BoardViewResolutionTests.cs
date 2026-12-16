@@ -301,7 +301,8 @@ namespace Match3.Presentation.Tests
             var before = ReadTiles(board);
 
             int frame = 0, beamAt = -1, wispAt = -1, flightAt = -1, targetAt = -1;
-            var animation = boardView.AnimateSpecialEffects(plan);
+            var requests = new List<(TileType type, int frame)>();
+            var animation = boardView.AnimateSpecialEffects(plan, type => requests.Add((type, frame)));
             while (animation.MoveNext())
             {
                 // First frame each phase is seen: origin pops are exact at full strength.
@@ -319,6 +320,7 @@ namespace Match3.Presentation.Tests
             Assert.That(wispAt, Is.GreaterThan(beamAt), "Then the Wisp's own burst.");
             Assert.That(flightAt, Is.GreaterThan(wispAt), "Then its flight.");
             Assert.That(targetAt, Is.GreaterThan(flightAt), "The target pops only on arrival.");
+            Assert.That(requests, Is.EqualTo(new[] { (TileType.HorizontalRocket, beamAt), (TileType.Propeller, wispAt) }));
             AssertPoppedExactly(board, null, new TileView[0], colors, scales);
             yield return null;
             Assert.That(FindFlyer(), Is.Null);
@@ -360,7 +362,8 @@ namespace Match3.Presentation.Tests
             var scales = SnapshotScales(board);
             var plan = SpecialEffects.Plan(board, new[] { new SpecialActivation(new GridPosition(1, 0)) });
 
-            Assert.That(boardView.AnimateSpecialEffects(plan).MoveNext(), Is.False);
+            Assert.That(boardView.AnimateSpecialEffects(plan, _ => Assert.Fail("Skipped effects must be silent."))
+                .MoveNext(), Is.False);
             AssertPoppedExactly(board, null, new TileView[0], colors, scales);
         }
 
@@ -375,11 +378,12 @@ namespace Match3.Presentation.Tests
             var colors = SnapshotColors(board);
             var scales = SnapshotScales(board);
 
-            Assert.Throws<ArgumentNullException>(() => boardView.AnimateSpecialEffects(null));
+            Action<TileType> onActivation = _ => Assert.Fail("Invalid plans must be silent.");
+            Assert.Throws<ArgumentNullException>(() => boardView.AnimateSpecialEffects(null, onActivation));
             boardView.GetTileView(new GridPosition(2, 0)).SetTileType(TileType.Red);
-            Assert.Throws<InvalidOperationException>(() => boardView.AnimateSpecialEffects(plan));
+            Assert.Throws<InvalidOperationException>(() => boardView.AnimateSpecialEffects(plan, onActivation));
             boardView.RemoveViews(new[] { new GridPosition(2, 0) });
-            Assert.Throws<ArgumentOutOfRangeException>(() => boardView.AnimateSpecialEffects(plan));
+            Assert.Throws<ArgumentOutOfRangeException>(() => boardView.AnimateSpecialEffects(plan, onActivation));
 
             // Nothing was started, so the first effect's views were never touched.
             for (int x = 0; x < 2; x++)
