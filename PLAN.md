@@ -1765,11 +1765,16 @@ Classify issues before fixing them.
 
 # 24. Phase 18 — Presentation & Accessibility Polish
 
-**Status (2026-12-14):** Phases 18.2 and 18.3 are technically accepted
-and Editor validation is complete. The accepted baseline is 830 EditMode
-passes, 497 PlayMode passes, three expected timing skips and zero failures.
-Personal review of the 18.3.2c in-game captures remains pending.
-Phase 18.4 and the physical-device and release checks in 18.5 are pending.
+**Status (2026-12-17):** Phases 18.2, 18.3 and 18.4 are technically
+accepted, with Editor validation complete. 18.4 added original sound
+effects, a shared Settings panel and a persistent sound preference. The
+privacy template is revised, but website publication is pending separate
+approval. The official baseline remains 830 EditMode passes, 497
+PlayMode passes, three expected timing skips and zero failures. The
+projected 18.5 totals (851 EditMode and 523 PlayMode passes) have not
+been run. Personal review of the 18.3.2c in-game captures remains
+pending. Detailed audio listening and the physical-device and release
+checks are pending in 18.5.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 

@@ -1748,6 +1748,99 @@ off and the existing MCP preferences. The Game view had zero custom
 presets. Phase 18.5 retains physical touch and rendering validation.
 Check store-listing accuracy before Closed Testing promotion.
 
+### 18.4 — Audio and Settings closeout (2026-12-17)
+
+Decision: **AUDIO ONLY with a persistent mute**; haptics remain deferred.
+Codex implemented 18.4.1–18.4.3 and Claude reviewed independently. From
+2026-12-17 Claude is the developer and Codex the reviewer. Claude ran the
+final 18.4.3 validation and this closeout.
+
+- **Sound assets (18.4.1).** Sixteen original 48 kHz mono 16-bit WAVs in
+  `Assets/Audio/Sfx/`, exported from a reproducible generator. The
+  generator, selected-only exporter, README and `selected.sha256` are in
+  `Docs/Audio/`. Human selections: Beam, Wisp, Nova and Spectrum Core
+  candidate A; normal Clear; revised Create, Victory and Defeat; the soft
+  button tick; and the carried-over Select, Swap, Rollback and
+  Cascade 1–4. Import settings: PCM, Decompress On Load, Preserve Sample
+  Rate, Preload on, Force To Mono off, Load In Background off, no Android
+  override. `SfxImportTests` locks hashes, importer settings, format,
+  length and peaks. Commits `534113e`, `aed0e6b`, `8801f7a`.
+- **Playback policy (18.4.2).** `GameSoundEffects` owns two fixed 2D
+  AudioSources: Special at 0.78 and Shared at 0.65. A new cue stops the
+  previous one on the same source and plays from the start, with no
+  PlayOneShot and no runtime pitch change. Cascade pitches (+2, +4, +5,
+  +7 semitones) are baked into separate files and capped at Cascade 4.
+  Outcome stingers and accepted navigation stop both sources first. The
+  worst-case combined peak is about 0.592 FS (limit 0.80), and the DSP
+  buffer stays at 1024. Cues come only from Presentation (input,
+  resolution runner, the special-activation timing callback and game
+  flow). Core is unchanged. Tail truncation is accepted for the testing
+  release, for example Spectrum Core's chord cut short by a following
+  Nova. Commits `7085419`, `0988a66`, `ef81974`, `b6ee222`, `15d43b5`.
+- **Mute and Settings (18.4.3).** `SoundPreference` persists one integer,
+  `Match3.SoundMuted.v1`, written only when it changes. Mute sets
+  `AudioListener.volume` to 0. One shared `SettingsView` opens from the
+  Main Menu (Sound and Close; the menu content is hidden) and from
+  gameplay (Sound, Main Menu and Resume; the dimmed board and HUD stay
+  visible). The gameplay row is **Settings | Restart**. Restart keeps its
+  position, touch target and direct confirmation route. Main Menu in
+  Settings hands off to the existing Leave confirmation, and Cancel
+  returns to Playing. Requests are refused while a move resolves.
+  Captions use Title Case. Commit `307dafe`.
+- **Approved scope exception.** The 18.4 plan says "Do not create a
+  general settings system". The human approved one shared panel that
+  holds only the sound toggle and navigation. No settings framework or
+  other preference was added.
+- **Listening.** The human gave general positive feedback on the Editor
+  audio and accepted the two-source tail-truncation trade-off for
+  testing. The detailed scenarios were **not personally verified**. They
+  are deferred to 18.5 physical validation and Closed Testing feedback:
+  - cue recognition and impact;
+  - tail truncation in fast special chains;
+  - clicks on replacement;
+  - cascade fatigue;
+  - Next during Victory;
+  - speaker and headphones;
+  - whether S23 silent or vibrate mode mutes Unity's media stream;
+  - mute persistence across a real relaunch.
+- **Completed validation.** Focused PlayMode only; no full regression ran
+  in 18.4. Slice 3 passed 358/358. The final 18.4.3 run passed 262/262
+  with zero skips: BoardBootstrapTests including GameFlow 113,
+  LevelHudViewTests 65, MainMenuViewTests 8 and SceneTouchInputTests 76.
+  It started at 2026-12-17 10:16:51Z, after the latest compile. All six
+  Settings cases and all four Restart cases passed. Evidence is under
+  `Builds/Validation/Phase18_4/` (ignored).
+- **WatchList.** Commit `9108beb` adds a dated observation. The first
+  18.4.3 implementation run failed
+  `Seed93Swipes_RecoveryFinishesInsideTheLockedProductionCallback` with an
+  Input System `ArgumentNullException: statePtr`. It passed in the next
+  run and did not recur in the final run. The root cause is unconfirmed.
+  The Restart trigger did not fire.
+- **Privacy.** Commit `7ab5f28` revises the game-repo policy template with
+  a version-aware sound-setting disclosure and no longer describes the
+  app-data reset as permanent. It also records the provisional Data
+  safety reassessment in `Docs/Release/RELEASE_LEDGER.md`. **Website
+  publication is separately gated and has not happened.**
+
+**Projected 18.5 totals (not yet run).** The official baseline remains
+830 EditMode passes and 497/500 PlayMode, with three timing skips and
+zero failures. Projected: **851 EditMode** (+17 import, +4 preference)
+and **523 PlayMode** (+13 driver, +7 Slice 3, +6 Settings), with three
+expected skips and zero failures. The mandatory Restart WatchList trigger
+against `ba282de` remains.
+
+**Remaining before release.**
+1. After separate approval, publish the website policy and verify the
+   live page against the approved source.
+2. Phase 18.5: full regression and the Editor simulation matrix.
+3. Code-5 artifact checks: manifest and permissions against code 4,
+   backup configuration and rules, SDKs and service settings, analytics
+   and crash reporting, and the Play protection/telemetry readback. Record
+   an absent control as "not shown — state unverified".
+4. The physical audio and touch checks above, plus the existing 18.5
+   items.
+5. The store-listing accuracy check before Closed Testing promotion.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
