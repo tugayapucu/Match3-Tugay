@@ -269,7 +269,7 @@ namespace Match3.Presentation.Tests
             Click(new GridPosition(0, 0));
             var selected = boardView.GetTileView(new GridPosition(0, 0));
             if (intent == ConfirmationIntent.Restart) hud.Restart.onClick.Invoke();
-            else hud.GameplayMenu.onClick.Invoke();
+            else RequestLeaveThroughSettings();
             SendNavigationFocus(false); SendNavigationFocus(true);
             Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Confirmation));
             Assert.That(flow.PendingConfirmation, Is.EqualTo(intent));

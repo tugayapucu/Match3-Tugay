@@ -92,7 +92,7 @@ namespace Match3.Presentation.Tests
                 InputSystem.Update(); PollInput();
                 Assert.That(touch.press.isPressed, Is.True);
 
-                hud.GameplayMenu.onClick.Invoke();
+                RequestLeaveThroughSettings();
                 Assert.That(flow.PendingConfirmation, Is.EqualTo(ConfirmationIntent.Leave));
                 prompt.Confirm.onClick.Invoke();
                 Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));

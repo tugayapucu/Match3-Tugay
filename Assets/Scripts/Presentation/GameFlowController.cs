@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 
 namespace Match3.Presentation
 {
-    public enum GameFlowMode { Uninitialized, MainMenu, Playing, Outcome, Confirmation }
+    public enum GameFlowMode { Uninitialized, MainMenu, Playing, Outcome, Confirmation, Settings }
 
     // Chooses sessions and navigation; Bootstrap and Core retain all in-level gameplay responsibilities.
     public sealed class GameFlowController : MonoBehaviour
@@ -17,11 +17,13 @@ namespace Match3.Presentation
         [SerializeField] private LevelHudView hud;
         [SerializeField] private MainMenuView mainMenu;
         [SerializeField] private ConfirmationView confirmation;
+        [SerializeField] private SettingsView settings;
 
         private ProgressionStore store;
         private LevelStatus outcome;
         private InputAction backAction;
         private Action<string> openUrl;
+        private GameFlowMode settingsOrigin;
 
         public GameFlowMode Mode { get; private set; }
         public int CurrentLevelIndex { get; private set; } = -1;
@@ -57,6 +59,7 @@ namespace Match3.Presentation
                         return activity.Call<bool>("moveTaskToBack", true);
                 case GameFlowMode.Playing: return ReturnToMenu();
                 case GameFlowMode.Confirmation: return CancelConfirmation();
+                case GameFlowMode.Settings: return CloseSettings();
                 case GameFlowMode.Outcome: return ReturnToMenu();
                 default: return false;
             }
@@ -72,16 +75,18 @@ namespace Match3.Presentation
         {
             if (Mode != GameFlowMode.Uninitialized)
                 throw new InvalidOperationException("Game flow is already initialized.");
-            if (catalog == null || bootstrap == null || hud == null || mainMenu == null || confirmation == null)
-                throw new InvalidOperationException("Assign the catalog, Bootstrap, HUD, Main Menu and confirmation before starting game flow.");
+            if (catalog == null || bootstrap == null || hud == null || mainMenu == null || confirmation == null || settings == null)
+                throw new InvalidOperationException("Assign the catalog, Bootstrap, HUD, Main Menu, confirmation and Settings before starting game flow.");
             catalog.Validate();
             store = progressionStore ?? new ProgressionStore(catalog.Count);
             int loaded = store.Load();
             this.openUrl = openUrl ?? Application.OpenURL;
-            hud.Initialize(() => Restart(), HandleOutcomeAction, () => ReturnToMenu());
-            mainMenu.Initialize(() => Play(), () => OpenPrivacyPolicy());
+            hud.Initialize(() => Restart(), HandleOutcomeAction, () => ReturnToMenu(), () => OpenSettings());
+            mainMenu.Initialize(() => Play(), () => OpenPrivacyPolicy(), () => OpenSettings());
             confirmation.Initialize(() => Confirm(), () => CancelConfirmation());
+            settings.Initialize(ToggleSound, LeaveFromSettings, () => CloseSettings());
             confirmation.Hide();
+            settings.Hide();
             bootstrap.SetInputAvailable(false);
             Progression = loaded;
             Mode = GameFlowMode.MainMenu;
@@ -107,6 +112,59 @@ namespace Match3.Presentation
         public bool Restart()
         {
             return OpenConfirmation(ConfirmationIntent.Restart);
+        }
+
+        public bool OpenSettings()
+        {
+            if ((Mode != GameFlowMode.MainMenu && Mode != GameFlowMode.Playing) || bootstrap.IsBusy) return false;
+
+            settingsOrigin = Mode;
+            Mode = GameFlowMode.Settings;
+            bool fromGameplay = settingsOrigin == GameFlowMode.Playing;
+            if (fromGameplay)
+            {
+                bootstrap.SetInputAvailable(false);
+                hud.SetGameplayActionsAvailable(false);
+            }
+            else mainMenu.SetControlsVisible(false);
+            var sound = bootstrap.SoundEffects;
+            settings.Show(fromGameplay, sound && sound.isActiveAndEnabled ? sound.IsMuted : (bool?)null);
+            if (sound) sound.Request(GameSoundEffects.SharedCue.Button);
+            return true;
+        }
+
+        public bool CloseSettings()
+        {
+            if (Mode != GameFlowMode.Settings) return false;
+
+            settings.Hide();
+            Mode = settingsOrigin;
+            settingsOrigin = GameFlowMode.Uninitialized;
+            if (Mode == GameFlowMode.Playing)
+            {
+                hud.SetGameplayActionsAvailable(true);
+                bootstrap.SetInputAvailable(true);
+            }
+            else mainMenu.SetControlsVisible(true);
+            bootstrap.SoundEffects?.Request(GameSoundEffects.SharedCue.Button);
+            return true;
+        }
+
+        private void ToggleSound()
+        {
+            if (Mode != GameFlowMode.Settings) return;
+            var sound = bootstrap.SoundEffects;
+            if (!sound || !sound.isActiveAndEnabled) return;
+
+            sound.SetMuted(!sound.IsMuted);
+            settings.SetSoundState(sound.IsMuted);
+            if (!sound.IsMuted) sound.Request(GameSoundEffects.SharedCue.Button);
+        }
+
+        private void LeaveFromSettings()
+        {
+            if (Mode == GameFlowMode.Settings && settingsOrigin == GameFlowMode.Playing)
+                OpenConfirmation(ConfirmationIntent.Leave);
         }
 
         public bool Retry()
@@ -142,11 +200,18 @@ namespace Match3.Presentation
 
         private bool OpenConfirmation(ConfirmationIntent intent)
         {
-            if (Mode != GameFlowMode.Playing || bootstrap.IsBusy) return false;
+            bool fromSettings = intent == ConfirmationIntent.Leave && Mode == GameFlowMode.Settings
+                && settingsOrigin == GameFlowMode.Playing;
+            if ((Mode != GameFlowMode.Playing && !fromSettings) || bootstrap.IsBusy) return false;
             bootstrap.SetInputAvailable(false);
             PendingConfirmation = intent;
             Mode = GameFlowMode.Confirmation;
             hud.SetGameplayActionsAvailable(false);
+            if (fromSettings)
+            {
+                settingsOrigin = GameFlowMode.Uninitialized;
+                settings.Hide();
+            }
             confirmation.Show(intent);
             bootstrap.SoundEffects?.Request(GameSoundEffects.SharedCue.Button);
             return true;

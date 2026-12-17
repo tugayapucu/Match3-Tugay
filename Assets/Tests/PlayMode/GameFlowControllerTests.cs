@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Match3.Presentation.Tests
 {
@@ -16,6 +17,7 @@ namespace Match3.Presentation.Tests
         private string flowKey;
         private TestMainMenu menu;
         private TestConfirmation prompt;
+        private Button settingsLeaveButton;
         private static readonly int[] StoredFlowProgress = { -1, 0, 1, 2, 99 };
         private static readonly string[] OutcomeNavigations = { "Next", "Retry", "Play Again", "Menu" };
 
@@ -40,6 +42,33 @@ namespace Match3.Presentation.Tests
             typeof(GameFlowController).GetField("mainMenu", Fields).SetValue(flow, menu.View);
             prompt = TestConfirmation.Create(bootstrapObject.transform);
             typeof(GameFlowController).GetField("confirmation", Fields).SetValue(flow, prompt.View);
+            var dimmer = new GameObject("Test Settings dimmer");
+            dimmer.SetActive(false);
+            dimmer.transform.SetParent(bootstrapObject.transform, false);
+            var settingsView = dimmer.AddComponent<SettingsView>();
+            var card = new GameObject("Test Settings card", typeof(RectTransform), typeof(LayoutElement));
+            card.transform.SetParent(bootstrapObject.transform, false);
+            var soundButton = new GameObject("Sound", typeof(RectTransform), typeof(Button));
+            var leaveButton = new GameObject("Main Menu", typeof(RectTransform), typeof(Button));
+            var closeButton = new GameObject("Close", typeof(RectTransform), typeof(Button));
+            soundButton.transform.SetParent(card.transform, false);
+            leaveButton.transform.SetParent(card.transform, false);
+            closeButton.transform.SetParent(card.transform, false);
+            settingsLeaveButton = leaveButton.GetComponent<Button>();
+            typeof(SettingsView).GetField("card", Fields).SetValue(settingsView, card.GetComponent<LayoutElement>());
+            typeof(SettingsView).GetField("soundButton", Fields).SetValue(settingsView, soundButton.GetComponent<Button>());
+            typeof(SettingsView).GetField("soundLabel", Fields).SetValue(settingsView, soundButton.AddComponent<TMPro.TextMeshProUGUI>());
+            typeof(SettingsView).GetField("mainMenuButton", Fields).SetValue(settingsView, settingsLeaveButton);
+            typeof(SettingsView).GetField("closeButton", Fields).SetValue(settingsView, closeButton.GetComponent<Button>());
+            typeof(SettingsView).GetField("closeLabel", Fields).SetValue(settingsView, closeButton.AddComponent<TMPro.TextMeshProUGUI>());
+            typeof(GameFlowController).GetField("settings", Fields).SetValue(flow, settingsView);
+        }
+
+        private void RequestLeaveThroughSettings()
+        {
+            hud.GameplayMenu.onClick.Invoke();
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Settings));
+            settingsLeaveButton.onClick.Invoke();
         }
 
         private void InitializeFlow(Action<string> openUrl = null)

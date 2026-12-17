@@ -43,13 +43,15 @@ namespace Match3.Presentation
         private Action onRestartRequested;
         private Action onOutcomeRequested;
         private Action onMenuRequested;
+        private Action onSettingsRequested;
         private CanvasGroup visibility;
         private bool actionsAvailable = true;
         private bool gameplayActionsAvailable = true;
         private bool levelOver;
         private bool hudVisible = true;
 
-        public void Initialize(Action onRestartRequested, Action onOutcomeRequested, Action onMenuRequested)
+        public void Initialize(Action onRestartRequested, Action onOutcomeRequested, Action onMenuRequested,
+            Action onSettingsRequested = null)
         {
             if (onRestartRequested == null)
             {
@@ -67,6 +69,7 @@ namespace Match3.Presentation
             this.onRestartRequested = onRestartRequested;
             this.onOutcomeRequested = onOutcomeRequested;
             this.onMenuRequested = onMenuRequested;
+            this.onSettingsRequested = onSettingsRequested;
         }
 
         public void ValidateConfiguration()
@@ -112,7 +115,7 @@ namespace Match3.Presentation
             }
             if (gameplayMenuButton != null)
             {
-                gameplayMenuButton.onClick.AddListener(HandleMenuClicked);
+                gameplayMenuButton.onClick.AddListener(HandleSettingsClicked);
             }
         }
 
@@ -133,7 +136,7 @@ namespace Match3.Presentation
             }
             if (gameplayMenuButton != null)
             {
-                gameplayMenuButton.onClick.RemoveListener(HandleMenuClicked);
+                gameplayMenuButton.onClick.RemoveListener(HandleSettingsClicked);
             }
         }
 
@@ -207,6 +210,8 @@ namespace Match3.Presentation
         {
             onRestartRequested?.Invoke();
         }
+
+        private void HandleSettingsClicked() => onSettingsRequested?.Invoke();
 
         private void HandleOutcomeClicked()
         {

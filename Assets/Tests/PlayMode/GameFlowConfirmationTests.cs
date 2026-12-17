@@ -83,12 +83,12 @@ namespace Match3.Presentation.Tests
             var random = typeof(BoardBootstrap).GetField("refillRandom", Fields).GetValue(bootstrap);
             Click(new GridPosition(0, 0));
             if (intent == ConfirmationIntent.Restart) hud.Restart.onClick.Invoke();
-            else hud.GameplayMenu.onClick.Invoke();
+            else RequestLeaveThroughSettings();
             Assert.That(flow.PendingConfirmation, Is.EqualTo(intent));
             Assert.That(CurrentBoard(), Is.SameAs(board));
             Assert.That(flow.CancelConfirmation(), Is.True);
             if (intent == ConfirmationIntent.Restart) hud.Restart.onClick.Invoke();
-            else hud.GameplayMenu.onClick.Invoke();
+            else RequestLeaveThroughSettings();
             prompt.Confirm.onClick.Invoke();
             var afterConfirm = CurrentBoard();
             prompt.Confirm.onClick.Invoke();

@@ -31,6 +31,10 @@ namespace Match3.Presentation.Tests
         private string progressKey;
         private List<string> openedUrls;
         private List<string> playbackCommands;
+        private bool restoreRealSoundPreference;
+        private bool hadRealSoundPreference;
+        private int realSoundPreference;
+        private float listenerVolume;
         private UnityEngine.Events.UnityAction<Scene, LoadSceneMode> sceneLoaded;
         private float sceneLoadedHudAlpha;
         private (bool regular, bool compact, bool tall, float height, float alpha) firstMenuHud;
@@ -44,6 +48,18 @@ namespace Match3.Presentation.Tests
             touchscreen = InputSystem.AddDevice<Touchscreen>();
             progressKey = "Match3.Tests.SceneFlow." + Guid.NewGuid().ToString("N");
             openedUrls = new List<string>();
+            listenerVolume = AudioListener.volume;
+            yield return LoadScene();
+            firstMenuHud = CheckpointHud(hud);
+            Assert.That(flow.Play(), Is.True);
+            firstGameplayHud = CheckpointHud(hud);
+            yield return null;
+            Physics2D.SyncTransforms();
+            Assert.That(bootstrap.LevelProgress.Status, Is.EqualTo(LevelStatus.Playing));
+        }
+
+        private IEnumerator LoadScene(bool realSoundPreference = false)
+        {
             // sceneLoaded runs before Start: inject an isolated store before production startup can save.
             sceneLoaded = (loaded, mode) =>
             {
@@ -55,13 +71,16 @@ namespace Match3.Presentation.Tests
                 Assert.That(sound.isActiveAndEnabled, Is.True);
                 var special = Read<AudioSource>(sound, "specialSource");
                 playbackCommands = new List<string>();
-                sound.enabled = false;
-                typeof(GameSoundEffects).GetField("preference", Fields).SetValue(sound,
-                    new SoundPreference(progressKey + ".sound"));
+                if (!realSoundPreference)
+                {
+                    sound.enabled = false;
+                    typeof(GameSoundEffects).GetField("preference", Fields).SetValue(sound,
+                        new SoundPreference(progressKey + ".sound"));
+                }
                 typeof(GameSoundEffects).GetField("playbackOverride", Fields).SetValue(sound,
                     (Action<AudioSource, AudioClip>)((source, clip) => playbackCommands.Add(
                         clip != null ? clip.name : source == special ? "stop-special" : "stop-shared")));
-                sound.enabled = true;
+                if (!realSoundPreference) sound.enabled = true;
                 flow.Initialize(new ProgressionStore(Read<LevelCatalog>(flow, "catalog").Count, progressKey),
                     url => openedUrls.Add(url));
                 // Check visibility before the first frame, even if the Canvas scale is still settling.
@@ -84,28 +103,33 @@ namespace Match3.Presentation.Tests
                 "Hidden flow HUD must retain active layout objects for camera framing.");
             // Let the Menu render through the normal Canvas and SafeArea update before starting Play.
             yield return null;
-            firstMenuHud = CheckpointHud(hud);
-            Assert.That(flow.Play(), Is.True);
-            firstGameplayHud = CheckpointHud(hud);
-            yield return null;
-            Physics2D.SyncTransforms();
-            Assert.That(bootstrap.LevelProgress.Status, Is.EqualTo(LevelStatus.Playing));
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
             SceneManager.sceneLoaded -= sceneLoaded;
-            if (scene.IsValid() && scene.isLoaded)
+            try
             {
-                yield return SceneManager.UnloadSceneAsync(scene);
+                if (scene.IsValid() && scene.isLoaded)
+                    yield return SceneManager.UnloadSceneAsync(scene);
             }
-            input?.TearDown();
-            if (progressKey != null)
+            finally
             {
-                PlayerPrefs.DeleteKey(progressKey);
-                PlayerPrefs.DeleteKey(progressKey + ".sound");
-                PlayerPrefs.Save();
+                if (restoreRealSoundPreference)
+                {
+                    if (hadRealSoundPreference) PlayerPrefs.SetInt(SoundPreference.DefaultKey, realSoundPreference);
+                    else PlayerPrefs.DeleteKey(SoundPreference.DefaultKey);
+                    AudioListener.volume = listenerVolume;
+                    restoreRealSoundPreference = false;
+                }
+                if (progressKey != null)
+                {
+                    PlayerPrefs.DeleteKey(progressKey);
+                    PlayerPrefs.DeleteKey(progressKey + ".sound");
+                    PlayerPrefs.Save();
+                }
+                input?.TearDown();
             }
         }
 
@@ -152,6 +176,214 @@ namespace Match3.Presentation.Tests
             Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
             Assert.That(bootstrap.SoundEffects, Is.SameAs(sound));
             Assert.That(sound.isActiveAndEnabled, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Settings_MainMenuEntryBlocksUnderlyingActionsAndBackCloses()
+        {
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(flow.Confirm(), Is.True);
+            yield return null;
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            var controls = Read<GameObject>(menu, "controls");
+            var open = Read<Button>(menu, "settingsButton");
+            var play = Read<Button>(menu, "playButton");
+            var privacy = Read<Button>(menu, "privacyButton");
+            var sound = bootstrap.SoundEffects;
+            var listener = UnityEngine.Object.FindFirstObjectByType<AudioListener>();
+            Vector2 privacyPoint = ButtonPoint(privacy);
+            Assert.That(open.GetComponentInChildren<TMPro.TMP_Text>().text, Is.EqualTo("Settings"));
+            yield return TapSettingsButton(21, open, cancel: true);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
+            yield return TapSettingsButton(22, open);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Settings));
+            Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "closeLabel").text, Is.EqualTo("Close"));
+            Assert.That(Read<Button>(SettingsPanel, "mainMenuButton").gameObject.activeSelf, Is.False);
+            Assert.That(controller.enabled, Is.False);
+            Assert.That(menu.gameObject.activeInHierarchy, Is.True);
+            Assert.That(controls.activeInHierarchy, Is.False);
+            Assert.That(sound.isActiveAndEnabled && listener.isActiveAndEnabled, Is.True);
+            Assert.That(HitsAt(privacyPoint).First().gameObject, Is.SameAs(SettingsPanel.gameObject));
+            QueuePress(121, privacyPoint); yield return null;
+            QueueRelease(121, privacyPoint); yield return null;
+            play.onClick.Invoke();
+            privacy.onClick.Invoke();
+            Assert.That(openedUrls, Is.Empty);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Settings));
+            yield return TapSettingsButton(122, Read<Button>(SettingsPanel, "closeButton"));
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
+            Assert.That(controls.activeInHierarchy, Is.True);
+            Assert.That(HitsAt(privacyPoint).First().gameObject, Is.SameAs(privacy.image.gameObject));
+            yield return TapSettingsButton(123, open);
+            Assert.That(controls.activeInHierarchy, Is.False);
+            yield return PressSettingsBack();
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
+            Assert.That(menu.gameObject.activeInHierarchy, Is.True);
+            Assert.That(controls.activeInHierarchy, Is.True);
+            Assert.That(HitsAt(privacyPoint).First().gameObject, Is.SameAs(privacy.image.gameObject));
+            Assert.That(SettingsPanel.gameObject.activeSelf, Is.False);
+            Assert.That(controller.enabled, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Settings_GameplayClosesWithSameSessionAndSelection([Values(false, true)] bool back)
+        {
+            var selected = new GridPosition(0, 0);
+            Vector2 cell = inputCamera.WorldToScreenPoint(boardView.GetTileView(selected).transform.position);
+            QueuePress(23, cell); yield return null;
+            QueueRelease(23, cell); yield return null;
+            Assert.That(controller.SelectedPosition, Is.EqualTo(selected));
+            var session = bootstrap.LevelProgress;
+            var board = SnapshotBoard();
+            var facts = (session.MovesRemaining, session.Score, session.GoalProgress, flow.Progression);
+            var runner = Read<BoardResolutionRunner>(controller, "resolution");
+            var refill = Read<System.Random>(runner, "random");
+            var targeting = Read<System.Random>(runner, "targetingRandom");
+            var opener = Read<Button>(hud, "gameplayMenuButton");
+            yield return TapSettingsButton(24, opener);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Settings));
+            Assert.That(opener.gameObject.activeInHierarchy, Is.True);
+            var gem = boardView.GetTileView(selected).GetComponent<SpriteRenderer>();
+            Assert.That(gem.enabled && gem.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "closeLabel").text, Is.EqualTo("Resume"));
+            Assert.That(controller.enabled || opener.interactable || Read<Button>(hud, "restartButton").interactable, Is.False);
+            Assert.That(HitsAt(cell).First().gameObject.name, Is.EqualTo("SettingsDimmer"));
+            QueuePress(25, cell); yield return null;
+            QueueRelease(25, cell); yield return null;
+            Assert.That(controller.SelectedPosition, Is.EqualTo(selected));
+            Assert.That(boardView.GetTileView(selected).transform.Find("SelectionHighlight").gameObject.activeSelf, Is.False);
+            if (back) yield return PressSettingsBack();
+            else yield return TapSettingsButton(26, Read<Button>(SettingsPanel, "closeButton"));
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+            Assert.That(controller.enabled && opener.interactable, Is.True);
+            Assert.That(controller.SelectedPosition, Is.EqualTo(selected));
+            Assert.That(boardView.GetTileView(selected).transform.Find("SelectionHighlight").gameObject.activeSelf, Is.True);
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(session));
+            Assert.That(SnapshotBoard(), Is.EqualTo(board));
+            Assert.That((session.MovesRemaining, session.Score, session.GoalProgress, flow.Progression), Is.EqualTo(facts));
+            Assert.That(Read<BoardResolutionRunner>(controller, "resolution"), Is.SameAs(runner));
+            Assert.That(Read<System.Random>(runner, "random"), Is.SameAs(refill));
+            Assert.That(Read<System.Random>(runner, "targetingRandom"), Is.SameAs(targeting));
+        }
+
+        [UnityTest]
+        public IEnumerator Settings_RejectsBusyRequestsWithoutOpeningAfterTheMove()
+        {
+            var opener = Read<Button>(hud, "gameplayMenuButton");
+            yield return MakeGoalProducingTouchMove(() =>
+            {
+                Assert.That(opener.interactable, Is.False);
+                Assert.That(flow.OpenSettings(), Is.False);
+                opener.onClick.Invoke();
+                Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+                Assert.That(SettingsPanel.gameObject.activeSelf, Is.False);
+            });
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+            Assert.That(opener.interactable, Is.True);
+            Assert.That(SettingsPanel.gameObject.activeSelf, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Settings_HandsOffToLeaveConfirmationWithOneTickAndKeepsInputGated()
+        {
+            var session = bootstrap.LevelProgress;
+            var board = SnapshotBoard();
+            yield return TapSettingsButton(27, Read<Button>(hud, "gameplayMenuButton"));
+            Assert.That(controller.enabled, Is.False);
+            playbackCommands.Clear();
+            var leave = Read<Button>(SettingsPanel, "mainMenuButton");
+            Assert.That(leave.GetComponentInChildren<TMPro.TMP_Text>().text, Is.EqualTo("Main Menu"));
+            yield return TapSettingsButton(28, leave, cancel: true);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Settings));
+            Assert.That(playbackCommands, Is.Empty);
+            yield return TapSettingsButton(29, leave);
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Confirmation));
+            Assert.That(flow.PendingConfirmation, Is.EqualTo(ConfirmationIntent.Leave));
+            Assert.That(playbackCommands, Is.EqualTo(new[] { "ui-soft" }));
+            Assert.That(SettingsPanel.gameObject.activeSelf || controller.enabled, Is.False);
+            Assert.That(controller.IsInputLocked, Is.False);
+            Assert.That(SnapshotBoard(), Is.EqualTo(board));
+            var prompt = Read<ConfirmationView>(flow, "confirmation");
+            yield return TapSettingsButton(30, Read<Button>(prompt, "cancelButton"));
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+            Assert.That(controller.enabled, Is.True);
+            Assert.That(bootstrap.LevelProgress, Is.SameAs(session));
+            Assert.That(SnapshotBoard(), Is.EqualTo(board));
+        }
+
+        [UnityTest]
+        public IEnumerator Settings_RealSoundPreferenceSurvivesFreshSceneAndUnmuteRequestsOneTick()
+        {
+            hadRealSoundPreference = PlayerPrefs.HasKey(SoundPreference.DefaultKey);
+            realSoundPreference = PlayerPrefs.GetInt(SoundPreference.DefaultKey);
+            restoreRealSoundPreference = true;
+            yield return SceneManager.UnloadSceneAsync(scene);
+            PlayerPrefs.DeleteKey(SoundPreference.DefaultKey);
+            PlayerPrefs.Save();
+            yield return LoadScene(realSoundPreference: true);
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            yield return ApplyCenteredSafeArea(544f);
+            yield return TapSettingsButton(31, Read<Button>(menu, "settingsButton"));
+            Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "soundLabel").text, Is.EqualTo("Sound: On"));
+            CheckSettingsPanel(fromGameplay: false);
+            playbackCommands.Clear();
+            yield return TapSettingsButton(32, Read<Button>(SettingsPanel, "soundButton"));
+            Assert.That(playbackCommands, Is.EqualTo(new[] { "stop-special", "stop-shared" }));
+            Assert.That(bootstrap.SoundEffects.IsMuted, Is.True);
+            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "soundLabel").text, Is.EqualTo("Sound: Off"));
+            CheckSettingsPanel(fromGameplay: false);
+            Assert.That(PlayerPrefs.GetInt(SoundPreference.DefaultKey), Is.EqualTo(1));
+
+            yield return SceneManager.UnloadSceneAsync(scene);
+            yield return LoadScene(realSoundPreference: true);
+            Assert.That(bootstrap.SoundEffects.IsMuted, Is.True);
+            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(flow.Play(), Is.True);
+            yield return ApplyCenteredSafeArea(544f);
+            yield return TapSettingsButton(33, Read<Button>(hud, "gameplayMenuButton"));
+            Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "soundLabel").text, Is.EqualTo("Sound: Off"));
+            CheckSettingsPanel(fromGameplay: true);
+            playbackCommands.Clear();
+            yield return TapSettingsButton(34, Read<Button>(SettingsPanel, "soundButton"));
+            Assert.That(bootstrap.SoundEffects.IsMuted, Is.False);
+            Assert.That(AudioListener.volume, Is.EqualTo(listenerVolume));
+            Assert.That(playbackCommands, Is.EqualTo(new[] { "ui-soft" }));
+            Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "soundLabel").text, Is.EqualTo("Sound: On"));
+            CheckSettingsPanel(fromGameplay: true);
+            Assert.That(PlayerPrefs.GetInt(SoundPreference.DefaultKey, -1), Is.Zero);
+        }
+
+        private SettingsView SettingsPanel => Read<SettingsView>(flow, "settings");
+
+        private IEnumerator TapSettingsButton(int id, Button button, bool cancel = false)
+        {
+            var before = flow.Mode;
+            Vector2 point = ButtonPoint(button);
+            Assert.That(HitsAt(point).FirstOrDefault().gameObject, Is.SameAs(button.image.gameObject));
+            QueuePress(id, point); yield return null; yield return null;
+            Assert.That(flow.Mode, Is.EqualTo(before), "Press alone cannot transition the flow.");
+            if (cancel)
+            {
+                point = new Vector2(10, 10);
+                input.MoveTouch(id, point, queueEventOnly: true, screen: touchscreen);
+                yield return null;
+            }
+            QueueRelease(id, point); yield return null; yield return null;
+            if (cancel) Assert.That(flow.Mode, Is.EqualTo(before));
+        }
+
+        private static IEnumerator PressSettingsBack()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.Escape));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                yield return null;
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
         }
 
         [UnityTest]
@@ -936,7 +1168,7 @@ namespace Match3.Presentation.Tests
 
         // Labels are checked by their drawn glyph quads (the mesh TMP renders, SDF padding included), not by
         // textBounds, which follows the advance width. At the 220 u button minimum (a 544 u SafeArea) both labels
-        // keep their Compact design size, fit on one line and draw entirely inside their buttons.
+        // stay readable on one line and draw entirely inside their buttons.
         [UnityTest]
         public IEnumerator MinimumWidthButtons_LabelsDrawInsideTheirButtons()
         {
@@ -947,9 +1179,13 @@ namespace Match3.Presentation.Tests
                 RectTransform button = (RectTransform)Read<Button>(hud, field).transform;
                 Assert.That(button.rect.width, Is.EqualTo(HudTierLayout.MinButtonWidth).Within(0.001f), field);
                 var label = button.GetComponentInChildren<TMPro.TMP_Text>();
-                Assert.That(label.fontSize, Is.EqualTo(46f), field);
+                label.ForceMeshUpdate();
+                Assert.That(label.text, Is.EqualTo(field == "restartButton" ? "Restart" : "Settings"), field);
+                if (field == "restartButton") Assert.That(label.fontSize, Is.EqualTo(46f), field);
+                else Assert.That(label.fontSize, Is.InRange(40f, 46f), field);
                 Assert.That(label.textInfo.lineCount, Is.EqualTo(1), field);
-                Rect quads = DrawnGlyphs(label, button);
+                var expectedMargin = field == "gameplayMenuButton" ? new Vector4(8f, 0f, 8f, 0f) : Vector4.zero;
+                Rect quads = DrawnGlyphs(label, button, expectedMargin);
                 Rect inside = button.rect;
                 Assert.That(quads.xMin, Is.GreaterThanOrEqualTo(inside.xMin), field);
                 Assert.That(quads.xMax, Is.LessThanOrEqualTo(inside.xMax), field);
@@ -991,13 +1227,13 @@ namespace Match3.Presentation.Tests
 
         // The union of the visible characters' quads, in the button's local space. The label's text area is its own
         // rect minus its margins; the label rect itself is the button rect (stretched, zero offsets), checked here.
-        private static Rect DrawnGlyphs(TMPro.TMP_Text label, RectTransform button)
+        private static Rect DrawnGlyphs(TMPro.TMP_Text label, RectTransform button, Vector4 expectedMargin = default)
         {
             Rect labelOnScreen = ScreenRect(label.rectTransform);
             Rect buttonOnScreen = ScreenRect(button);
             Assert.That(labelOnScreen.xMin, Is.EqualTo(buttonOnScreen.xMin).Within(0.1f), button.name);
             Assert.That(labelOnScreen.xMax, Is.EqualTo(buttonOnScreen.xMax).Within(0.1f), button.name);
-            Assert.That(label.margin, Is.EqualTo(Vector4.zero), button.name + ": no margins, so the text area is the button.");
+            Assert.That(label.margin, Is.EqualTo(expectedMargin), button.name + ": expected text insets.");
 
             float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
             TMPro.TMP_TextInfo info = label.textInfo;
@@ -1034,9 +1270,17 @@ namespace Match3.Presentation.Tests
 
             var before = bootstrap.LevelProgress;
             var button = Read<Button>(hud, intent == ConfirmationIntent.Restart ? "restartButton" : "gameplayMenuButton");
+            if (intent == ConfirmationIntent.Leave)
+            {
+                yield return TapSettingsButton(42, button);
+                Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Settings));
+                Assert.That(controller.enabled, Is.False);
+                button = Read<Button>(SettingsPanel, "mainMenuButton");
+            }
             Vector2 point = ButtonPoint(button);
-            Assert.That(Physics2D.GetRayIntersection(inputCamera.ScreenPointToRay(point)).collider, Is.Null,
-                "Camera fitting must leave both gameplay controls clear of board colliders.");
+            if (intent == ConfirmationIntent.Restart)
+                Assert.That(Physics2D.GetRayIntersection(inputCamera.ScreenPointToRay(point)).collider, Is.Null,
+                    "Camera fitting must leave both gameplay controls clear of board colliders.");
             QueuePress(2, point);
             yield return null;
             yield return null;
@@ -1736,8 +1980,65 @@ namespace Match3.Presentation.Tests
                 Assert.That(clearance, Is.GreaterThan(0f), $"{tier} {area}: vertical collider clearance");
                 float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
                 Debug.Log(FormattableString.Invariant(
-                    $"TouchTargets {tier} safe={area} scale={scale:F6} cellPx={BoardCellPixels():F4} menu={targets[0].ToString("F4")} restart={targets[1].ToString("F4")} clearancePx={clearance:F4}"));
+                    $"TouchTargets {tier} safe={area} scale={scale:F6} cellPx={BoardCellPixels():F4} settings={targets[0].ToString("F4")} restart={targets[1].ToString("F4")} clearancePx={clearance:F4}"));
+                float cellSize = BoardCellPixels();
+                Assert.That(flow.OpenSettings(), Is.True);
+                yield return null;
+                CheckSettingsPanel(fromGameplay: true);
+                Assert.That(BoardCellPixels(), Is.EqualTo(cellSize).Within(.01f));
+                Assert.That(flow.CloseSettings(), Is.True);
             }
+            Assert.That(flow.ReturnToMenu(), Is.True);
+            Assert.That(flow.Confirm(), Is.True);
+            foreach (var (area, tier, padding) in profiles)
+            {
+                yield return ApplySafeArea(area);
+                Assert.That(flow.OpenSettings(), Is.True);
+                yield return null;
+                CheckSettingsPanel(fromGameplay: false);
+                Assert.That(flow.CloseSettings(), Is.True);
+            }
+        }
+
+        private void CheckSettingsPanel(bool fromGameplay)
+        {
+            Canvas.ForceUpdateCanvases();
+            var layout = hud.GetComponentInParent<SafeAreaLayout>();
+            Rect safe = ScreenRect(layout.SafeAreaRoot);
+            float scale = layout.GetComponentInParent<Canvas>().scaleFactor;
+            var card = Read<LayoutElement>(SettingsPanel, "card").GetComponent<RectTransform>();
+            Rect cardRect = ScreenRect(card);
+            Assert.That(cardRect.center.x, Is.EqualTo(safe.center.x).Within(.02f));
+            Assert.That(cardRect.center.y, Is.EqualTo(safe.center.y).Within(.02f));
+            float cardWidth = Mathf.Min(640f, safe.width / scale - 48f);
+            Assert.That(card.rect.width, Is.EqualTo(cardWidth).Within(.02f));
+            Assert.That(card.rect.height, Is.EqualTo(fromGameplay ? 596f : 440f).Within(.02f));
+            var sound = Read<Button>(SettingsPanel, "soundButton");
+            var leave = Read<Button>(SettingsPanel, "mainMenuButton");
+            var close = Read<Button>(SettingsPanel, "closeButton");
+            Assert.That(leave.gameObject.activeInHierarchy, Is.EqualTo(fromGameplay));
+            if (fromGameplay)
+            {
+                CheckTouchPair(sound, leave, 4);
+                CheckTouchPair(leave, close, 4);
+            }
+            else CheckTouchPair(sound, close, 4);
+            var buttons = fromGameplay ? new[] { sound, leave, close } : new[] { sound, close };
+            foreach (var button in buttons)
+            {
+                var hit = EffectiveTouchRect(button.image);
+                Assert.That(hit.width / scale, Is.EqualTo(Mathf.Min(480f, cardWidth - 64f)).Within(.02f));
+                Assert.That(cardRect.Contains(hit.min) && cardRect.Contains(hit.max), Is.True);
+                var control = (RectTransform)button.transform;
+                var text = button.GetComponentInChildren<TMPro.TMP_Text>();
+                text.ForceMeshUpdate();
+                Assert.That(text.textInfo.lineCount, Is.EqualTo(1));
+                Assert.That(text.isTextOverflowing, Is.False);
+                var glyphs = DrawnGlyphs(text, control);
+                Assert.That(control.rect.Contains(glyphs.min) && control.rect.Contains(glyphs.max), Is.True, text.text);
+            }
+            Debug.Log(FormattableString.Invariant(
+                $"SettingsGeometry gameplay={fromGameplay} safe={safe.ToString("F2")} card={card.rect.size.ToString("F2")} hit={(EffectiveTouchRect(sound.image).size / scale).ToString("F2")}"));
         }
 
         [UnityTest]
@@ -1764,6 +2065,12 @@ namespace Match3.Presentation.Tests
                         {
                             Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
                             continue;
+                        }
+                        if (intent == ConfirmationIntent.Leave)
+                        {
+                            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Settings));
+                            Assert.That(controller.enabled, Is.False);
+                            yield return TapSettingsButton(id++, Read<Button>(SettingsPanel, "mainMenuButton"));
                         }
                         Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Confirmation));
                         Assert.That(flow.PendingConfirmation, Is.EqualTo(intent));
@@ -2205,7 +2512,7 @@ namespace Match3.Presentation.Tests
             }
         }
 
-        private IEnumerator MakeGoalProducingTouchMove()
+        private IEnumerator MakeGoalProducingTouchMove(Action whileBusy = null)
         {
             var progress = bootstrap.LevelProgress;
             var board = Read<Board>(bootstrap, "board");
@@ -2239,6 +2546,7 @@ namespace Match3.Presentation.Tests
             QueueRelease(2, secondPoint);
             yield return null;
             Assert.That(bootstrap.IsBusy, Is.True, "The touch must enter normal move resolution.");
+            whileBusy?.Invoke();
 
             float deadline = Time.realtimeSinceStartup + 10f;
             while (bootstrap.IsBusy)

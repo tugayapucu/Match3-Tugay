@@ -141,11 +141,11 @@ namespace Match3.Presentation.Tests
         }
 
         [Test]
-        public void OutcomeRestartAndMenuClicks_HaveSeparateHandlers_ReplacedExactlyOnce()
+        public void OutcomeRestartMenuAndSettingsClicks_HaveSeparateHandlers_ReplacedExactlyOnce()
         {
-            int oldCalls = 0, restartCalls = 0, outcomeCalls = 0, menuCalls = 0;
-            hud.View.Initialize(() => oldCalls++, () => oldCalls++, () => oldCalls++);
-            hud.View.Initialize(() => restartCalls++, () => outcomeCalls++, () => menuCalls++);
+            int oldCalls = 0, restartCalls = 0, outcomeCalls = 0, menuCalls = 0, settingsCalls = 0;
+            hud.View.Initialize(() => oldCalls++, () => oldCalls++, () => oldCalls++, () => oldCalls++);
+            hud.View.Initialize(() => restartCalls++, () => outcomeCalls++, () => menuCalls++, () => settingsCalls++);
             hud.PlayAgain.onClick.Invoke();
             Assert.That(outcomeCalls, Is.EqualTo(1));
             Assert.That(restartCalls, Is.Zero);
@@ -155,7 +155,8 @@ namespace Match3.Presentation.Tests
             hud.OutcomeMenu.onClick.Invoke();
             Assert.That(menuCalls, Is.EqualTo(1));
             hud.GameplayMenu.onClick.Invoke();
-            Assert.That(menuCalls, Is.EqualTo(2), "Both Menu buttons forward the same navigation request.");
+            Assert.That(menuCalls, Is.EqualTo(1), "The gameplay entry does not invoke the outcome Menu action.");
+            Assert.That(settingsCalls, Is.EqualTo(1));
             Assert.That(restartCalls, Is.EqualTo(1));
             Assert.That(outcomeCalls, Is.EqualTo(1));
             Assert.That(oldCalls, Is.Zero);
