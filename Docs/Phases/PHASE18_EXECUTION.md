@@ -1824,20 +1824,23 @@ final 18.4.3 validation and this closeout.
 - **Privacy.** Commit `7ab5f28` revises the game-repo policy template with
   a version-aware sound-setting disclosure and no longer describes the
   app-data reset as permanent. It also records the provisional Data
-  safety reassessment in `Docs/Release/RELEASE_LEDGER.md`. **Website
-  publication is separately gated and has not happened.**
+  safety reassessment in `Docs/Release/RELEASE_LEDGER.md`. The website
+  copy was published separately and verified live on 2026-12-17
+  (website commit `4bb226a`; ledger commit `26e0f70`). See 18.5 Step 1.
 
-**Projected 18.5 totals (not yet run).** The official baseline remains
+**Projected 18.5 totals (at 18.4 closeout; confirmed in 18.5 Step 1).**
+The official baseline was then
 830 EditMode passes and 497/500 PlayMode, with three timing skips and
 zero failures. Projected: **851 EditMode** (+17 import, +4 preference)
 and **523 PlayMode** (+13 driver, +7 Slice 3, +6 Settings), with three
 expected skips and zero failures. The mandatory Restart WatchList trigger
 against `ba282de` remains.
 
-**Remaining before release.**
-1. After separate approval, publish the website policy and verify the
-   live page against the approved source.
-2. Phase 18.5: full regression and the Editor simulation matrix.
+**Remaining before release** (superseded by the 18.5 Step 1 list).
+1. Done 2026-12-17: the website policy was published and verified live
+   against the approved source.
+2. Phase 18.5: full regression (done in Step 1) and the Editor
+   simulation matrix.
 3. Code-5 artifact checks: manifest and permissions against code 4,
    backup configuration and rules, SDKs and service settings, analytics
    and crash reporting, and the Play protection/telemetry readback. Record
@@ -1845,6 +1848,127 @@ against `ba282de` remains.
 4. The physical audio and touch checks above, plus the existing 18.5
    items.
 5. The store-listing accuracy check before Closed Testing promotion.
+
+### 18.5 Step 1 — Website publication and full regression (2026-12-17)
+
+Claude performed this step as the developer. The human accepted the
+results. Codex's independent review is deferred until Codex is
+available again.
+
+**Website publication.** With separate human authorization, website
+commit `4bb226a` (only `public/galaxplode/privacy.html`, effective
+December 17, 2026) was pushed as a fast-forward at 11:48:45Z. At
+11:49:47Z the live page returned HTTP 200 with no redirect: 7,466 bytes,
+SHA-256 `1452e88ecfc71688cc88dd6316b72e6f65b6b9ed68bf7f35b53b51c6158553d8`,
+byte-identical to the committed file. All ten content checks passed.
+Ledger commit `26e0f70` records the publication. The Data safety
+reassessment remains provisional until the human verifies it in Play
+Console.
+
+**Official full regression baseline.** Each suite ran once, without
+reruns, against `26e0f70` at Android/1080×1920, EditMode first.
+
+| Suite | Window (UTC) | Total | Passed | Failed | Skipped |
+|---|---|---:|---:|---:|---:|
+| EditMode | 12:02:01–12:02:11 | 851 | 851 | 0 | 0 |
+| PlayMode | 12:02:35–12:04:35 | 526 | 523 | 0 | 3 |
+
+That is 1,374 successful tests with zero failures. The three skips are
+the expected `[Explicit]` cases in `FrameRateTimingTests`:
+
+- `Animations_AtReal30Fps` and `Animations_AtReal60Fps`: "Real-time
+  hardware-dependent validation; select this test explicitly."
+- `Animations_AtReal120Fps`: "Requires an Editor/display that can
+  actually deliver 120 fps."
+
+**Case reconciliation.** Full test names and their multiplicities were
+compared with the 18.3.5 XML files, whose hashes match the 18.3.5
+manifest.
+
+- EditMode: the 830 baseline cases have 827 unique names. Three
+  `BoardPlayabilityTests` methods each have two `[TestCase]` rows with
+  different `string[]` boards, which NUnit names identically as
+  `System.String[]`: `HasAnyLegalMove_SpecialWithoutAnOccupiedNeighbour_ReturnsFalse`,
+  `HasAnyLegalMove_NarrowBoards_CheckBothNeighbourDirections(…, True)`
+  and `HasAnyLegalMove_LeavesTheInputBoardUnchanged`. Both runs contain
+  the same pairs with the same NUnit IDs. All 830 baseline cases are
+  present and pass. The only additions are 17 `SfxImportTests` and 4
+  `SoundPreferenceTests`: 830 + 21 = 851 cases, or 848 unique names.
+- PlayMode: every name is unique, and 500 − 1 + 27 = 526. The one
+  removed name is the deliberate 18.4.3 rename of
+  `OutcomeRestartAndMenuClicks_…` to `OutcomeRestartMenuAndSettingsClicks_…`.
+  The other 26 additions are 13 `GameSoundEffectsTests`, 7 Slice 3
+  cases and 6 Settings cases.
+
+**Restart WatchList.** `GameplayConfirmation_…(Restart, False/True)`
+passed at positions 461–462 of 526, and
+`Restart_HeldAcrossTierSwitch_…(False/True)` at 495–496. The trigger
+did not fire. The mandatory comparison against `ba282de` remains in
+force if the assertion recurs.
+
+**Input System.** The PlayMode XML and both Editor log slices contain no
+`statePtr`, `KEYS`/`TSCR`, `Cached unprocessed value`, `PlayModeRunTask`
+or `NullReferenceException`. All WatchList entries remain open.
+
+**Console.** EditMode showed only MCP and Test Framework messages,
+including the MCP WebSocket warning also present in the baseline.
+PlayMode had 59 entries:
+
+- 10 "no audio listeners" warnings, the same count as the accepted
+  Slice 3 run;
+- 2 expected `GameSoundEffects` configuration exceptions
+  (`LogAssert.Expect`);
+- 9 `SafeAreaLayout` exceptions and 2 camera-fit warnings, identical to
+  18.3.5;
+- 31 diagnostic geometry lines, including the 26.2439 px Compact
+  clearance at 1080×1200;
+- MCP and Test Framework messages;
+- one FMOD error, recorded below.
+
+**Environment observation: FMOD output device.** Unity logged once:
+`FMOD failed to switch back to normal output ... : "Error initializing output device. " (60)`.
+It appeared as the PlayMode test job entered Play Mode, before the first
+test, and is the only FMOD entry in the session log. No test failed.
+After the run Unity reported 48 kHz stereo output. The human was
+operating the workstation through a remote session at the time. The
+root cause is unconfirmed, and remote access is not established as the
+cause. The automated audio tests verify requested playback, not audible
+output, so they are not audible playback acceptance. No audio code, DSP
+setting, AudioSource, Windows audio or Unity setting was changed to
+investigate. Reconsider a WatchList entry if the error recurs or
+physical audio validation finds a problem.
+
+**Preflight and cleanup.** The Editor readbacks before and after the
+runs match: Android, 1080×1920 Game view, Very Low quality with mip
+limit 1, Run In Background off, DSP buffer 1024, the interaction mode
+restored by the MCP runner, no sound preference key (default On),
+listener volume 1, progression 1, and SampleScene as the only open scene,
+clean and idle. All compiled assemblies were newer than their sources.
+The only Editor change was clearing the Console before each suite.
+HEAD was `26e0f70`, clean, nine commits ahead of `origin/main` at
+`0988a66`.
+
+**Evidence.** `Builds/Validation/Phase18_5/step1_full_regression/`
+(ignored) holds `EditMode.xml` (`c8bb59b3…`), `PlayMode.xml`
+(`a0d0672c…`), Editor log slices taken from recorded offsets, Console
+records, `Preflight.json`, `Postflight.json` and `SHA256SUMS.txt`
+(10 files, verified). `reconciliation/` holds the comparison script,
+its outputs and their own hashes.
+
+**Remaining before release** (supersedes the 18.4 list).
+
+1. Editor simulation matrix limited to the surfaces 18.4 changed,
+   reusing the accepted earlier captures (separate approval).
+2. Push the game repository (separate approval).
+3. Code-5 candidate: version approval with human confirmation that the
+   code is unused; human-loaded keystore build with `subtarget = Generic`;
+   AAB checks against code 4 (manifest, permissions, backup rules,
+   16 KB alignment, SDKs and services, Fredoka font distribution); the
+   Data safety readback.
+4. S23 progression record, Internal upload and rollout, then the
+   physical audio and touch checks above.
+5. Store-listing accuracy before Closed promotion, the LG G7 route after
+   promotion, and `PHASE18_SUMMARY.md`.
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
