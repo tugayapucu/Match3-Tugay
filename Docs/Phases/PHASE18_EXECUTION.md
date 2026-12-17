@@ -1803,13 +1803,18 @@ final 18.4.3 validation and this closeout.
   - speaker and headphones;
   - whether S23 silent or vibrate mode mutes Unity's media stream;
   - mute persistence across a real relaunch.
-- **Completed validation.** Focused PlayMode only; no full regression ran
-  in 18.4. Slice 3 passed 358/358. The final 18.4.3 run passed 262/262
-  with zero skips: BoardBootstrapTests including GameFlow 113,
-  LevelHudViewTests 65, MainMenuViewTests 8 and SceneTouchInputTests 76.
-  It started at 2026-12-17 10:16:51Z, after the latest compile. All six
-  Settings cases and all four Restart cases passed. Evidence is under
-  `Builds/Validation/Phase18_4/` (ignored).
+- **Completed validation.** Focused EditMode and PlayMode only; no full
+  regression ran in 18.4.
+  - EditMode: the 17 audio-import cases (`SfxImportTests`, 17/17) and the
+    4 sound-preference cases (`SoundPreferenceTests`, 4/4) passed.
+  - PlayMode: the audio driver (`GameSoundEffectsTests`) passed 13/13 and
+    Slice 3 passed 358/358.
+  - The final 18.4.3 PlayMode run passed 262/262 with zero skips:
+    BoardBootstrapTests including GameFlow 113, LevelHudViewTests 65,
+    MainMenuViewTests 8 and SceneTouchInputTests 76. It started at
+    2026-12-17 10:16:51Z, after the latest compile. All six Settings cases
+    and all four Restart cases passed.
+  - Evidence is under `Builds/Validation/Phase18_4/` (ignored).
 - **WatchList.** Commit `9108beb` adds a dated observation. The first
   18.4.3 implementation run failed
   `Seed93Swipes_RecoveryFinishesInsideTheLockedProductionCallback` with an
