@@ -1780,18 +1780,21 @@ the campaign from six to twenty levels in data only: Levels 2–5 are
 easier and Levels 7–20 are appended. With human approval, code-4 progress
 is not carried over: a one-time reset into the stable
 `Match3.Progression.v2` key, which future releases keep. That change is
-committed locally (`59e0910`, `c703e64`). Its full regression set the
-official baseline at 852 EditMode passes, 540 PlayMode passes, three
-expected timing skips and zero failures (1,392 passes); the Restart
-WatchList trigger did not fire. 18.5 Step 5 gives the Main Menu its own
-space illustration, a styled title and a violet-magenta primary Play
-button, from the approved Concept Revision B; gameplay art is unchanged.
-The human approved it and froze the presentation, and it is committed
-locally (`927b8c2`, `ef5017f`). Its full regression is projected at 858
-EditMode and 540 PlayMode passes. The release candidate remains 0.1.1
-(5), subject to separate approval. Detailed audio listening and the
-physical-device and release checks are pending in 18.5; device memory and
-performance measurement is in Phase 19.
+committed locally (`59e0910`, `c703e64`), and its full regression passed
+852 EditMode and 540 PlayMode tests (1,392 passes). 18.5 Step 5 gives the
+Main Menu its own space illustration, a styled title and a violet-magenta
+primary Play button, from the approved Concept Revision B; gameplay art is
+unchanged. The human accepted it, and it is committed locally (`927b8c2`,
+`ef5017f`, `9e91bc8`). The final 18.5 Step 6 regression at `9e91bc8` set
+the official baseline at 858 EditMode passes, 540 PlayMode passes, three
+expected timing skips and zero failures (1,398 passes). The Restart
+WatchList trigger did not fire, and no Input System or FMOD entries
+appeared. The campaign, balancing, progression v2, core mechanics,
+presentation, audio and Settings are frozen for this release. Next, each
+with separate approval: the push, then Release D `0.1.1 (5)`, then
+Internal and S23 validation, then store listing updates before Closed
+promotion. Detailed audio listening and the physical-device checks are
+pending in 18.5; device memory and performance measurement is in Phase 19.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 

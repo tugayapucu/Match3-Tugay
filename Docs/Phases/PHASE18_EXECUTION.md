@@ -2378,7 +2378,8 @@ output folder, and that Play now uses the Primary art.
   quads at 700 u, led to the margins.
 - **Cleanup:** the cleanup readback matched the preflight.
 
-**Remaining before release** (supersedes the Step 3 list).
+**Remaining before release** (supersedes the Step 3 list; superseded by
+the Step 6 list).
 
 1. Done 2026-12-19: human visual approval and the local commits.
 2. One full regression on the committed change. The projection is 858
@@ -2403,6 +2404,150 @@ output folder, and that Play now uses the Primary art.
 
    SampleScene references both backgrounds, so both are expected to stay
    loaded together.
+
+### 18.5 Step 6 — Final release regression at `9e91bc8` (2026-12-19)
+
+The human accepted the three Step 5 commits (`927b8c2`, `ef5017f`,
+`9e91bc8`) and the final Main Menu presentation. Each suite then ran once,
+without reruns, at Android/1080×1920, EditMode first. Each XML file and
+Editor log slice was saved before the next suite started. The human
+accepted the result on 2026-12-19.
+
+**Official baseline: 858 EditMode passes, 540 PlayMode passes, three
+expected Explicit skips and zero failures, for 1,398 passes.** The earlier
+baselines stay as historical evidence:
+- 1,374 passes at `26e0f70` (Step 1);
+- 1,392 passes at `c703e64` (Step 4).
+
+| Suite | Window (UTC, 2026-12-18) | Total | Passed | Failed | Skipped |
+|---|---|---:|---:|---:|---:|
+| EditMode | 21:16:41–21:16:52 | 858 | 858 | 0 | 0 |
+| PlayMode | 21:17:08–21:19:07 | 543 | 540 | 0 | 3 |
+
+The run started at 00:16 local time (UTC+3) on 2026-12-19. The skips are
+the expected `[Explicit]` `FrameRateTimingTests` cases:
+- `Animations_AtReal30Fps` and `Animations_AtReal60Fps`: "Real-time
+  hardware-dependent validation; select this test explicitly."
+- `Animations_AtReal120Fps`: "Requires an Editor/display that can
+  actually deliver 120 fps."
+
+**Case reconciliation** against the Step 4 XML at `c703e64`, by full name
+and multiplicity:
+
+- EditMode: 852 − 0 + 6 = 858 (855 unique names).
+  - Added: four `GameplayButtonSpriteImportTests.Sprite_KeepsTierHeightAndHorizontalCaps("Primary/…",168,272,80,512)`
+    cases (Normal, Highlighted, Pressed, Disabled).
+  - Added: two `MenuBackgroundImportTests` cases (gameplay and menu
+    backgrounds).
+  - Nothing removed. The three known duplicate `System.String[]` pairs are
+    unchanged.
+- PlayMode: 543 − 3 + 3 = 543. The only change is the rename of
+  `MainMenu_ButtonsReuseRegularArt_AtNativeHeight_WithStationaryLabels` to
+  `MainMenu_Buttons_PrimaryPlayAndRegularPrivacy_AtNativeHeight_WithStationaryLabels`,
+  in its Full, Asymmetric and Narrow700 cases. Every other name and the
+  three skips are unchanged.
+
+**Restart WatchList.** `GameplayConfirmation_…(Restart, False/True)`
+passed at positions 477–478 of 543, and
+`Restart_HeldAcrossTierSwitch_…(False/True)` at 512–513. The trigger did
+not fire. The mandatory comparison against `ba282de` remains in force if
+the assertion recurs.
+
+**Input System, runner and FMOD.** Neither XML nor either Editor log
+slice contains `statePtr`, `KEYS`/`TSCR`, `Cached unprocessed value`,
+`PlayModeRunTask`, `NullReferenceException` or FMOD entries. All
+WatchList entries remain open.
+
+**Console.**
+- EditMode: five runner and MCP housekeeping entries, with no errors or
+  warnings.
+- PlayMode: 58 entries, the same breakdown as Step 4, with no FMOD entry.
+
+**Editor state.** The preflight and postflight readbacks are identical,
+with no deviation:
+- Android/1080×1920 (preset index 5), Very Low, Linear;
+- Run In Background off, DSP 1024, listener volume 1, original
+  interaction mode;
+- SampleScene clean and idle.
+
+The preferences still hold 11 registry values: `Match3.Progression.v1` = 1,
+no v2 key, no sound key, and no new test keys. The pre-existing
+`Match3.Tests.Flow.…` key is untouched.
+
+**Evidence.** The ignored `Builds/Validation/Phase18_5/step6_full_regression/`
+holds both XML files, the Editor log slices, the Console records, the
+readbacks, the reconciliation and `SHA256SUMS.txt` (15 entries, all
+verified). The Step 1, Step 4 and Step 5 manifests still verify.
+
+- `EditMode.xml`: `9af0ea78d6afc1fb940dad7b06c73f7df040da34af1a11c9ea88297c1b3e6870`
+- `PlayMode.xml`: `9672588786a5027e6ad603aa3578eba0ea4ce5a705069e82ebede62ebe9fadee`
+- `README.md`: `b8e95d5e8ce126d83630661eaa03d3acfeacd6f57a1f211b000d65b11591f8b0`
+
+**Feature freeze.** The following are frozen, and no further
+implementation, balancing, visual refinement or regression runs are
+planned for this release:
+- the campaign and twenty-level catalog, and its balancing;
+- progression v2;
+- the core mechanics;
+- the Main Menu and gameplay presentation;
+- audio and Settings.
+
+**Remaining before release** (supersedes the Step 5 list). Each gate
+needs separate human approval.
+
+1. Push of the game repository: six commits, from `59e0910` through the
+   commit that records this step, onto `origin/main` `e9b2cf5`.
+2. **Release D: `0.1.1 (5)`.** Use the release-candidate procedure above
+   and the Release C procedure in `Docs/Release/RELEASE_LEDGER.md`:
+   - **Before the build:**
+     - The human confirms in Play Console that version code 5 is unused.
+       Codes 1–4 are consumed.
+     - With approval, one commit changes only `bundleVersion` from 0.1.0
+       to **0.1.1** and `AndroidBundleVersionCode` from 4 to **5**.
+     - Same package `com.tugaykapucu.match3`, and the same upload
+       certificate (`CN=Atik Games`, SHA-256 `50:85…54:17`).
+     - The human loads the keystore in the Editor. No password, keystore
+       path or key material passes to the agent.
+   - **Build:**
+     - A guarded build with explicit `BuildPlayerOptions`
+       **`subtarget = Generic`**, never the MCP default.
+     - Preflight asserts: release AAB, ETC2, code and name, package,
+       IL2CPP Release ARM64, alias, public symbols, Diagnostics off, no
+       overwrite, and all six adaptive icon sizes.
+   - **AAB checks:**
+     - bundletool validation;
+     - signature and upload certificate;
+     - manifest and permission diff against code 4;
+     - backup configuration and rules;
+     - SDKs and service settings, and analytics and crash reporting;
+     - native libraries, symbols and the 16 KB static alignment (no claim
+       of runtime 16 KB validation);
+     - the Fredoka font distribution gate.
+   - **Data safety:** reassess against the artifact. The persisted values
+     are now `Match3.Progression.v2` and `Match3.SoundMuted.v1`, and an
+     unused v1 value remains on updated devices. The 18.4.4 row names v1.
+     The declaration stays provisional until the human's Play
+     protection/telemetry readback. Record an absent control as "not
+     shown — state unverified".
+   - **Cleanup:** clear the signing fields. The human closes Unity, then
+     only the four known build-noise files are restored. Read back after
+     reopening.
+3. Human-approved Internal upload and rollout, then the S23 checks from
+   the Step 3 and Step 5 lists:
+   - record progress before the update;
+   - in-place update and the progression reset;
+   - menu appearance and OLED banding;
+   - audio, touch and the Settings tap-through.
+4. Before Closed promotion:
+   - store listing updated to twenty levels;
+   - store screenshot `04-MainMenu` recaptured;
+   - approved tester note.
+
+   Then real player feedback in Closed Testing, the LG G7 route and
+   `PHASE18_SUMMARY.md`.
+5. Human review of the Step 2 captures and the 18.3.2c captures.
+6. Phase 19: real device memory and performance, including the estimated
+   4.98 MiB of new textures.
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
