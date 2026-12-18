@@ -1970,6 +1970,245 @@ its outputs and their own hashes.
 5. Store-listing accuracy before Closed promotion, the LG G7 route after
    promotion, and `PHASE18_SUMMARY.md`.
 
+### 18.5 Step 3 — Twenty-level content and difficulty balance (2026-12-17)
+
+Claude implemented this step as the developer. The human approved and
+froze the catalog. Codex's review is deferred.
+
+**Repository and Step 2.** With separate authorization, the ten accepted
+commits were pushed as a fast-forward (`0988a66..e9b2cf5`). A fresh fetch
+confirmed GitHub `main` at `e9b2cf5`. The Step 2 Editor matrix (sets A–C)
+ran the same day: 16 captures and 455 geometry checks with no failures,
+and the Editor was restored. Evidence is in
+`Builds/Validation/Phase18_5/step2_editor_matrix/` (ignored). Human review
+of those captures is outstanding. The live Settings tap-through (Set D)
+moves to device validation.
+
+**Tester feedback and diagnosis.** Early testers reported that the game
+was too short and too difficult. A scratch simulator compiled the
+unchanged Core with the game's session seeding, resolution loop and
+dead-board recovery, and played every level with three bot policies:
+
+- Expert: the best visible move;
+- Casual: a random move that collects the goal colour;
+- Novice: any random legal move.
+
+It shows that a level's seed fixes the colour order of every refill, on
+every attempt. Code-4 Level 2 (seed 17) gives Green only 11.3% of its
+first 150 refills; Level 1 (seed 42) gives Red 26.7%. The Casual model won
+code-4 Level 2 31% and Level 3 43% of the time on the first attempt,
+against 100% for Level 1 and 97% for Level 6. **All win rates here are
+simulated model results, not measured human win rates.** Move limits
+alone do not set difficulty.
+
+**Decision.** The game now has twenty levels, set in data only. New
+levels are appended; Levels 1–6 keep their positions, seeds and goal
+colours.
+
+- Level 1 and Level 6 are unchanged; Levels 2–5 are easier.
+- Levels 6, 10, 14 and 18 are easier recovery levels.
+- The 14 new seeds were screened for an even goal supply (15.3–18.7%) and
+  for distinct openings.
+- The catalog is frozen. No new mechanics were added, and the refill-seed
+  policy is unchanged (`Docs/KnownIssues/RefillSeedReuse.md` now records
+  that the balance depends on it).
+
+| Level | Goal | Seed | Moves | Target | Code 4 | Simulated Casual win |
+|---:|---|---:|---:|---:|---|---:|
+| 1 | Red | 42 | 20 | 25 | unchanged | 100% |
+| 2 | Green | 17 | 28 | 18 | 22 / 22 | 95.5% |
+| 3 | Blue | 73 | 28 | 21 | 24 / 25 | 94.1% |
+| 4 | Yellow | 111 | 28 | 22 | 26 / 24 | 92.1% |
+| 5 | Purple | 202 | 28 | 27 | 24 / 28 | 90.2% |
+| 6 | Orange | 314 | 26 | 30 | unchanged | 96.5% |
+| 7 | Blue | 478 | 26 | 24 | new | 92.3% |
+| 8 | Red | 442 | 28 | 29 | new | 92.0% |
+| 9 | Orange | 482 | 28 | 28 | new | 90.7% |
+| 10 | Green | 410 | 24 | 24 | new | 93.7% |
+| 11 | Yellow | 423 | 30 | 31 | new | 88.2% |
+| 12 | Purple | 424 | 26 | 26 | new | 84.0% |
+| 13 | Orange | 421 | 30 | 30 | new | 81.3% |
+| 14 | Yellow | 435 | 24 | 26 | new | 90.1% |
+| 15 | Red | 476 | 28 | 29 | new | 81.3% |
+| 16 | Blue | 481 | 30 | 33 | new | 80.2% |
+| 17 | Purple | 448 | 28 | 32 | new | 75.0% |
+| 18 | Green | 432 | 24 | 26 | new | 79.4% |
+| 19 | Red | 400 | 28 | 31 | new | 75.9% |
+| 20 | Purple | 429 | 30 | 35 | new | 70.0% |
+
+**Simulated results.**
+
+- Expert wins at least 98.0% of first attempts on every level. Novice
+  ranges from 29.8% (Level 20) to 100%.
+- Colours: Red and Purple four levels each, the others three.
+- The Casual campaign takes 401 successful moves (108 for code 4) and
+  about 484 expected moves including retries (209).
+- The highest simulated end-of-level score is 25,400.
+- Level 20 is accepted for Closed Testing; real player feedback, not
+  another tuning round, will judge it.
+
+**Simulation method and limitations.**
+
+- 2,000 plays per level per model, with bot seeds 1000–2999.
+- The seed-93 cross-check reproduces the `BoardBootstrapTests` fixture
+  exactly.
+- The bots don't plan ahead or learn a level between retries, and a retry
+  replays the same opening and refill order.
+- Evidence: `Builds/Validation/Phase18_5/step3_level_balance/` (ignored).
+  It holds the source, policies, seeds, results and a README; its
+  `SHA256SUMS.txt` lists 21 files, all verified. Key hashes:
+  - `final20.tsv.gz`: `20ff8f57…`
+  - `final20-summary.txt`: `7f03c388…`
+  - `Sim.cs`: `17db1fe6…`
+
+**Progression: one-time reset (human decision, 2026-12-18).** Every
+existing player is a pre-production tester, and code 5 is a substantially
+redesigned, expanded and rebalanced campaign. Before committing, the human
+therefore approved a one-time progression reset for the code 4 → code 5
+update. It replaces the carry-over first approved for this step. All
+future releases must preserve progression.
+
+- Code 5 saves progress under `Match3.Progression.v2`
+  (`ProgressionStore.DefaultKey`). The value means the same as before:
+  the next level index, or the level count after the final level.
+- Code 4's `Match3.Progression.v1` is never read, migrated or deleted, so
+  it stays on the device, unused. There is no `DeleteAll`, and the sound
+  preference and other keys are untouched.
+- A player without a v2 save sees Play and starts at Level 1 / 20,
+  whatever v1 holds. A v2 save loads normally and persists across launches
+  and in-place updates; v1 cannot override it.
+- The key is not tied to the app version or version code. v2 remains the
+  campaign key for future releases. Appending levels keeps every saved
+  index valid: a v2 save of 20 continues at Level 21 when the catalog
+  grows.
+- All Levels Complete follows Level 20. Play Again starts Level 1 and keeps
+  the save at 20.
+- HUD values stay within the tested worst cases: at most 30 moves, a
+  target of 35, "20 / 20" and a score of 25,400.
+  - "2" is the widest digit in both Fredoka weights, which have no kerning
+    pairs, so the tested "22" covers every two-digit value.
+  - The score has been tested with six digits.
+- The privacy policy remains accurate. It describes one local progression
+  number used for Continue and Play Again, never uploaded, and kept until
+  app data is cleared. On updated devices an unused code-4 number also
+  remains, within the same data type, purpose and retention. No policy
+  change is proposed.
+
+**Implementation (uncommitted for review).**
+
+- `ProgressionStore.cs` (the only production C# change): `DefaultKey`
+  changes from `Match3.Progression.v1` to `Match3.Progression.v2`, with a
+  comment recording the decision.
+- `InitialLevelCatalog.asset`: values for Levels 2–5 changed and 14
+  entries appended. The GUID is unchanged, so the scene is not modified.
+- `LevelCatalogTests`: the production test, renamed to
+  `ProductionCatalog_HasTheApprovedTwentyLevels_AndKeepsTheCodeFourIdentities`,
+  checks:
+  - all 20 exact values and the code-4 identities of Levels 1–6;
+  - 20 distinct seeds and the 4/3/3/3/4/3 colour distribution;
+  - that every entry is accepted by `LevelProgress` and stays two digits.
+
+  The out-of-range case moves from 6 to 20.
+- `CatalogLevelSessionTests`: covers levels 0–19.
+- `ProgressionStoreTests`: adds
+  `Load_AfterTheCatalogGrows_KeepsTheSavedNextLevel`.
+- `SceneTouchInputTests` replaces the carry-over test with three
+  production-key tests. `GameFlowController.Start()` initializes the flow
+  and selects the key itself, and the tests name the real keys literally.
+  The real v1, v2 and sound keys are snapshotted first and restored by a
+  failure-safe teardown. Each test also checks that the real sound
+  preference and an unrelated sentinel key are unchanged.
+  - `LegacyCodeFourProgress_IsIgnored_TheCampaignStartsAtLevelOne`: with
+    v1 = 6 and no v2, the menu shows Play and opens Level 1 / 20. v1 stays
+    6, and neither loading nor starting creates v2.
+  - `CampaignProgress_PersistsAcrossReopen_AndLegacyProgressCannotOverrideIt`:
+    wins save v2 = 1, then 2, and a loss and retry keep it at 2. After
+    reopening, Continue opens Level 3 / 20, and v1 stays 6.
+  - `CampaignCompletion_AfterLevelTwenty_PlayAgainKeepsTheSaveAcrossReopen`:
+    from v2 = 19, Level 20 / 20 is won, giving All Levels Complete and
+    v2 = 20. Play Again opens Level 1 with v2 still 20, and reopening
+    offers Play Again.
+
+  `LoadScene` gained a `productionProgression` option; no production seam
+  was added.
+- No Core, scene, prefab, art, audio, package or project setting changed.
+
+**Focused validation.** Run 1 checked the catalog together with the
+carry-over test that was later replaced. Run 2 checked the reset.
+
+| Run (UTC) | Suites | Cases | Passed | Failed | Skipped |
+|---|---|---:|---:|---:|---:|
+| 1. 2026-12-17 20:47:18 | EditMode `LevelCatalogTests` | 5 | 5 | 0 | 0 |
+| 1. 20:47:33–20:47:48 | PlayMode `SceneTouchInputTests` + `CatalogLevel_` | 97 | 97 | 0 | 0 |
+| 2. 21:30:55–21:30:56 | EditMode `ProgressionStoreTests` + `SoundPreferenceTests` | 29 | 29 | 0 | 0 |
+| 2. 21:31:08–21:31:23 | PlayMode `SceneTouchInputTests` + `GameFlow_` | 107 | 107 | 0 | 0 |
+
+- The Restart WatchList cases passed: `GameplayConfirmation_…(Restart,
+  False/True)` at 39–40 of 97 in run 1 and 48–49 of 107 in run 2, and
+  `Restart_HeldAcrossTierSwitch_…` at 73–74 and 83–84.
+- Neither run's XML or Editor log slices contain `statePtr`,
+  `KEYS`/`TSCR`, `Cached unprocessed value`, `PlayModeRunTask`,
+  `NullReferenceException` or FMOD entries.
+- The Console had no errors. The recompiles showed only the existing
+  CS0618 warning on an unchanged `SceneTouchInputTests.cs` line.
+- The Editor readbacks before and after match in both runs. After run 2
+  the real Editor preferences were again v1 = 1, no v2, no sound key and
+  no test keys.
+- An older `Match3.Tests.Flow.…` key from an earlier `GameFlowControllerTests`
+  run was left untouched.
+- Evidence: `implementation/` (run 1) and `progression_reset/` (run 2) in
+  the ignored Step 3 folder. Each holds the XML, log slices, Console
+  record, readbacks and `SHA256SUMS.txt`. Run 2 XML: `FocusedEditMode.xml`
+  (`d802ed79…`) and `FocusedPlayMode.xml` (`47dc783b…`).
+
+**Expected full regression.**
+
+- EditMode: one growth test added, giving 852. The catalog test is renamed
+  but not added.
+- PlayMode: 14 catalog cases and three progression tests added, giving 540.
+- 3 Explicit skips and 0 failures, for 1,392 passes.
+
+The 1,374-pass baseline remains the record for `e9b2cf5`. The Restart
+recurrence trigger against `ba282de` stays in force.
+
+**Tester note (draft; the human approves the final wording).**
+
+Play release notes (en-US):
+
+```text
+Galaxplode now has 20 levels, and the early levels are easier. Because the campaign was redesigned, everyone starts again from Level 1 in this update. This is a one-time reset for testers: future updates will keep your progress.
+```
+
+Message to the Turkish-speaking test group:
+
+```text
+Galaxplode artık 20 bölüm içeriyor ve ilk bölümler daha kolay. Bölümler yeniden tasarlandığı için bu güncellemede herkes 1. bölümden başlıyor. Bu, test sürecine özel tek seferlik bir sıfırlama; sonraki güncellemelerde ilerlemen korunacak.
+```
+
+**Remaining before release** (supersedes the Step 1 list).
+
+1. Human review of this change, then local commits (separate approval).
+2. One full regression on the committed change.
+3. Push (separate approval).
+4. Code-5 candidate: version approval, with human confirmation that the
+   code is unused (the version stays `0.1.0 (4)` until then).
+   - Human-loaded keystore build with `subtarget = Generic`.
+   - AAB checks against code 4.
+   - Data safety readback.
+5. S23 progression record, Internal upload and rollout, and physical
+   smoke testing.
+   - Record the code-4 progress before updating.
+   - After the in-place update (no uninstall), the old progress is
+     ignored: the menu shows Play and opens Level 1 / 20.
+   - Win Level 1, close and reopen the app: Continue opens Level 2 / 20.
+     A further relaunch keeps it.
+   - Then the audio and touch checks and the Settings tap-through.
+6. Before Closed promotion: the live store listing updated to twenty
+   levels, and screenshot accuracy. Release notes use the approved
+   tester note. Then real player balance feedback in Closed Testing, the
+   LG G7 route and `PHASE18_SUMMARY.md`.
+7. Human review of the Step 2 captures and the 18.3.2c captures.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.

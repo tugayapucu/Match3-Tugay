@@ -1773,9 +1773,16 @@ revised privacy policy was published and verified live on 2026-12-17
 regression set the official baseline at 851 EditMode passes, 523
 PlayMode passes, three expected timing skips and zero failures; the
 Restart WatchList trigger did not fire. Personal review of the 18.3.2c
-in-game captures remains pending. The Editor matrix for the 18.4
-surfaces, detailed audio listening and the physical-device and release
-checks are pending in 18.5.
+in-game captures remains pending. The 18.5 Editor matrix ran (16
+captures, 455 geometry checks, no failures); its human review is
+pending. GitHub `main` is at `e9b2cf5`. Testers reported that the game was
+too short and too difficult. 18.5 Step 3 therefore expands the campaign
+from six to twenty levels in data only: Levels 2–5 are easier and Levels
+7–20 are appended. With human approval, code-4 progress is not carried
+over: a one-time reset into the stable `Match3.Progression.v2` key, which
+future releases keep. The change awaits review; its full regression is
+expected at 852 EditMode and 540 PlayMode passes. Detailed audio
+listening and the physical-device and release checks are pending in 18.5.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 
