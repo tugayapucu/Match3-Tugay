@@ -63,6 +63,17 @@ namespace Match3.Presentation.Tests
         }
 
         [Test]
+        public void Load_AfterTheCatalogGrows_KeepsTheSavedNextLevel()
+        {
+            // Appended levels keep every saved index valid, so a larger future catalog can reuse the same key.
+            Assert.That(new ProgressionStore(20, key).Save(20), Is.EqualTo(20));
+            var grown = new ProgressionStore(25, key);
+            Assert.That(grown.Load(), Is.EqualTo(20), "All twenty finished: the next level is Level 21.");
+            Assert.That(grown.Save(21), Is.EqualTo(21));
+            Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(21));
+        }
+
+        [Test]
         public void Save_AdvancesProgress_AndANewStoreReadsIt()
         {
             Assert.That(store.Save(1), Is.EqualTo(1));

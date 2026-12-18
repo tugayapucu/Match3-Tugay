@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Linq;
 using Match3.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -9,7 +10,8 @@ namespace Match3.Presentation.Tests
 {
     public partial class BoardBootstrapTests
     {
-        private static readonly int[] CatalogIndices = { 0, 1, 2, 3, 4, 5 };
+        // Every production level, 1-20; LevelCatalogTests pins the catalog at twenty entries.
+        private static readonly int[] CatalogIndices = Enumerable.Range(0, 20).ToArray();
         // The real-scene test checks these fixture inputs against SampleScene, including palette order.
         internal const int CatalogBoardWidth = 8;
         internal const int CatalogBoardHeight = 8;

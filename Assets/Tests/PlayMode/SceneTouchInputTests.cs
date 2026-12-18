@@ -34,6 +34,14 @@ namespace Match3.Presentation.Tests
         private bool restoreRealSoundPreference;
         private bool hadRealSoundPreference;
         private int realSoundPreference;
+        // Production-key tests write the real progression keys. TearDown restores their original presence and values.
+        // Literal names, so these tests check the key production actually selects.
+        private const string CampaignProgressKey = "Match3.Progression.v2";
+        private const string LegacyProgressKey = "Match3.Progression.v1";
+        private bool restoreRealProgression;
+        private (bool has, int value) realCampaignProgress;
+        private (bool has, int value) realLegacyProgress;
+        private (bool has, int value) realSoundAtStart;
         private float listenerVolume;
         private UnityEngine.Events.UnityAction<Scene, LoadSceneMode> sceneLoaded;
         private float sceneLoadedHudAlpha;
@@ -58,7 +66,9 @@ namespace Match3.Presentation.Tests
             Assert.That(bootstrap.LevelProgress.Status, Is.EqualTo(LevelStatus.Playing));
         }
 
-        private IEnumerator LoadScene(bool realSoundPreference = false)
+        // productionProgression leaves initialization to GameFlowController.Start, so the flow selects its own
+        // production progression key. Only the sound preference stays isolated.
+        private IEnumerator LoadScene(bool realSoundPreference = false, bool productionProgression = false)
         {
             // sceneLoaded runs before Start: inject an isolated store before production startup can save.
             sceneLoaded = (loaded, mode) =>
@@ -81,6 +91,7 @@ namespace Match3.Presentation.Tests
                     (Action<AudioSource, AudioClip>)((source, clip) => playbackCommands.Add(
                         clip != null ? clip.name : source == special ? "stop-special" : "stop-shared")));
                 if (!realSoundPreference) sound.enabled = true;
+                if (productionProgression) return;
                 flow.Initialize(new ProgressionStore(Read<LevelCatalog>(flow, "catalog").Count, progressKey),
                     url => openedUrls.Add(url));
                 // Check visibility before the first frame, even if the Canvas scale is still settling.
@@ -89,6 +100,8 @@ namespace Match3.Presentation.Tests
             SceneManager.sceneLoaded += sceneLoaded;
             yield return SceneManager.LoadSceneAsync("SampleScene", LoadSceneMode.Additive);
             SceneManager.sceneLoaded -= sceneLoaded;
+            for (int frame = 0; productionProgression && flow.Mode == GameFlowMode.Uninitialized && frame < 5; frame++)
+                yield return null;
             scene = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
             bootstrap = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<BoardBootstrap>(true)).Single();
@@ -123,10 +136,17 @@ namespace Match3.Presentation.Tests
                     AudioListener.volume = listenerVolume;
                     restoreRealSoundPreference = false;
                 }
+                if (restoreRealProgression)
+                {
+                    RestorePreference(LegacyProgressKey, realLegacyProgress);
+                    RestorePreference(CampaignProgressKey, realCampaignProgress);
+                    restoreRealProgression = false;
+                }
                 if (progressKey != null)
                 {
                     PlayerPrefs.DeleteKey(progressKey);
                     PlayerPrefs.DeleteKey(progressKey + ".sound");
+                    PlayerPrefs.DeleteKey(progressKey + ".unrelated");
                     PlayerPrefs.Save();
                 }
                 input?.TearDown();
@@ -1427,6 +1447,177 @@ namespace Match3.Presentation.Tests
             Assert.That(flow.Next(), Is.False);
             yield return VerifyOutcomeTouch(0);
             Assert.That(PlayerPrefs.GetInt(progressKey), Is.EqualTo(count));
+        }
+
+        [UnityTest]
+        public IEnumerator LegacyCodeFourProgress_IsIgnored_TheCampaignStartsAtLevelOne()
+        {
+            // Code 4 saved 6 under v1 after its final level. The redesigned twenty-level campaign deliberately starts
+            // afresh under v2 (one-time approved reset); v1 is never read, migrated or changed.
+            yield return ReloadWithRealProgression(legacy: 6, campaign: null);
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            Assert.That(Read<LevelCatalog>(flow, "catalog").Count, Is.EqualTo(20));
+            Assert.That(flow.Progression, Is.Zero);
+            Assert.That(Read<TMPro.TMP_Text>(menu, "playLabel").text, Is.EqualTo("Play"));
+            Assert.That(PlayerPrefs.HasKey(CampaignProgressKey), Is.False, "Loading must not create a save.");
+
+            yield return TapMenuPlay(menu, 70);
+            Assert.That(flow.CurrentLevelIndex, Is.Zero);
+            Assert.That(bootstrap.LevelProgress.MovesRemaining, Is.EqualTo(20));
+            Assert.That(bootstrap.LevelProgress.GoalTileType, Is.EqualTo(TileType.Red));
+            AssertHudLevel("1", "/ 20");
+            Assert.That(PlayerPrefs.HasKey(CampaignProgressKey), Is.False, "Starting a level does not save.");
+            Assert.That(PlayerPrefs.GetInt(LegacyProgressKey), Is.EqualTo(6), "The legacy value stays untouched.");
+            AssertUnrelatedPreferencesUnchanged();
+        }
+
+        [UnityTest]
+        public IEnumerator CampaignProgress_PersistsAcrossReopen_AndLegacyProgressCannotOverrideIt()
+        {
+            yield return ReloadWithRealProgression(legacy: 6, campaign: null);
+            yield return TapMenuPlay(Read<MainMenuView>(flow, "mainMenu"), 71);
+
+            // Wins save under v2 only.
+            WinCurrentLevel();
+            Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(1));
+            Assert.That(flow.Next(), Is.True);
+            WinCurrentLevel();
+            Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(2));
+            Assert.That(flow.Next(), Is.True);
+            Assert.That(flow.CurrentLevelIndex, Is.EqualTo(2));
+
+            // A loss and its retry neither lower nor advance the save.
+            LoseCurrentLevel();
+            yield return null;
+            Assert.That(Read<TMPro.TMP_Text>(hud, "outcomeTitleText").text, Is.EqualTo("Out of Moves"));
+            Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(2));
+            Assert.That(flow.Retry(), Is.True);
+            Assert.That(flow.CurrentLevelIndex, Is.EqualTo(2));
+            Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(2));
+
+            // Reopening resumes from v2; the larger legacy value is ignored and unchanged.
+            yield return ReopenWithRealProgression();
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            Assert.That(flow.Progression, Is.EqualTo(2));
+            Assert.That(Read<TMPro.TMP_Text>(menu, "playLabel").text, Is.EqualTo("Continue"));
+            yield return TapMenuPlay(menu, 72);
+            Assert.That(flow.CurrentLevelIndex, Is.EqualTo(2));
+            AssertHudLevel("3", "/ 20");
+            Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(2));
+            Assert.That(PlayerPrefs.GetInt(LegacyProgressKey), Is.EqualTo(6));
+            AssertUnrelatedPreferencesUnchanged();
+        }
+
+        [UnityTest]
+        public IEnumerator CampaignCompletion_AfterLevelTwenty_PlayAgainKeepsTheSaveAcrossReopen()
+        {
+            yield return ReloadWithRealProgression(legacy: 6, campaign: 19);
+            var menu = Read<MainMenuView>(flow, "mainMenu");
+            Assert.That(flow.Progression, Is.EqualTo(19));
+            Assert.That(Read<TMPro.TMP_Text>(menu, "playLabel").text, Is.EqualTo("Continue"));
+            yield return TapMenuPlay(menu, 73);
+            Assert.That(flow.CurrentLevelIndex, Is.EqualTo(19));
+            AssertHudLevel("20", "/ 20");
+
+            WinCurrentLevel();
+            yield return null;
+            Assert.That(Read<TMPro.TMP_Text>(hud, "outcomeTitleText").text, Is.EqualTo("All Levels Complete"));
+            Assert.That(Read<TMPro.TMP_Text>(hud, "outcomeActionText").text, Is.EqualTo("Play Again"));
+            Assert.That(flow.Next(), Is.False);
+            Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(20));
+            yield return VerifyOutcomeTouch(0);
+            AssertHudLevel("1", "/ 20");
+            Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(20), "Play Again keeps the completed save.");
+
+            yield return ReopenWithRealProgression();
+            Assert.That(flow.Progression, Is.EqualTo(20));
+            Assert.That(Read<TMPro.TMP_Text>(Read<MainMenuView>(flow, "mainMenu"), "playLabel").text,
+                Is.EqualTo("Play Again"));
+            Assert.That(PlayerPrefs.GetInt(LegacyProgressKey), Is.EqualTo(6));
+            AssertUnrelatedPreferencesUnchanged();
+        }
+
+        // Snapshots the real progression and sound keys once, so TearDown can restore them even after a failure.
+        // Then writes the requested progression (null deletes the key) and an unrelated sentinel, and starts the
+        // scene through production initialization.
+        private IEnumerator ReloadWithRealProgression(int? legacy, int? campaign)
+        {
+            if (!restoreRealProgression)
+            {
+                realLegacyProgress = SnapshotPreference(LegacyProgressKey);
+                realCampaignProgress = SnapshotPreference(CampaignProgressKey);
+                realSoundAtStart = SnapshotPreference(SoundPreference.DefaultKey);
+                restoreRealProgression = true;
+            }
+            yield return SceneManager.UnloadSceneAsync(scene);
+            WritePreference(LegacyProgressKey, legacy);
+            WritePreference(CampaignProgressKey, campaign);
+            PlayerPrefs.SetInt(progressKey + ".unrelated", 4242);
+            PlayerPrefs.Save();
+            yield return LoadScene(productionProgression: true);
+        }
+
+        private IEnumerator ReopenWithRealProgression()
+        {
+            yield return SceneManager.UnloadSceneAsync(scene);
+            yield return LoadScene(productionProgression: true);
+        }
+
+        private static (bool has, int value) SnapshotPreference(string key)
+        {
+            return (PlayerPrefs.HasKey(key), PlayerPrefs.GetInt(key));
+        }
+
+        private static void WritePreference(string key, int? value)
+        {
+            if (value.HasValue) PlayerPrefs.SetInt(key, value.Value);
+            else PlayerPrefs.DeleteKey(key);
+        }
+
+        private static void RestorePreference(string key, (bool has, int value) snapshot)
+        {
+            WritePreference(key, snapshot.has ? snapshot.value : (int?)null);
+        }
+
+        private IEnumerator TapMenuPlay(MainMenuView menu, int touchId)
+        {
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var play = Read<Button>(menu, "playButton");
+            Vector2 point = ButtonPoint(play);
+            Assert.That(HitsAt(point).FirstOrDefault().gameObject, Is.SameAs(play.image.gameObject));
+            QueuePress(touchId, point); yield return null; yield return null;
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu), "Press alone cannot start the level.");
+            QueueRelease(touchId, point); yield return null; yield return null;
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Playing));
+        }
+
+        private void AssertHudLevel(string number, string total)
+        {
+            foreach (string field in new[] { "stats", "regularStats", "tallStats" })
+            {
+                var stats = Read<HudStatsView>(hud, field);
+                Assert.That(Read<TMPro.TMP_Text>(stats, "levelNumberText").text, Is.EqualTo(number), field);
+                Assert.That(Read<TMPro.TMP_Text>(stats, "levelTotalText").text, Is.EqualTo(total), field);
+            }
+        }
+
+        private void WinCurrentLevel()
+        {
+            var progress = bootstrap.LevelProgress;
+            ReportMove(new ResolutionResult(Enumerable.Repeat(progress.GoalTileType, progress.GoalTarget)));
+        }
+
+        private void LoseCurrentLevel()
+        {
+            for (int i = 0, moves = bootstrap.LevelProgress.MovesRemaining; i < moves; i++)
+                ReportMove(new ResolutionResult(Array.Empty<TileType>()));
+        }
+
+        private void AssertUnrelatedPreferencesUnchanged()
+        {
+            Assert.That(SnapshotPreference(SoundPreference.DefaultKey), Is.EqualTo(realSoundAtStart), "Real sound preference");
+            Assert.That(PlayerPrefs.GetInt(progressKey + ".unrelated", -1), Is.EqualTo(4242), "Unrelated preference");
         }
 
         [UnityTest]

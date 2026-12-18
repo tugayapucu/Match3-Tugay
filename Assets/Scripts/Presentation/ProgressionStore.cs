@@ -4,9 +4,12 @@ using UnityEngine;
 namespace Match3.Presentation
 {
     // Stores only the next catalog index, or levelCount after final completion. No active session state.
+    // v2 began with the twenty-level campaign (code 5). Code 4's "Match3.Progression.v1" is deliberately never read,
+    // migrated or deleted: a one-time, approved reset for that redesign. Keep v2 for future releases; appending
+    // levels leaves every saved index valid, so a larger catalog needs no new key.
     public sealed class ProgressionStore
     {
-        public const string DefaultKey = "Match3.Progression.v1";
+        public const string DefaultKey = "Match3.Progression.v2";
 
         private readonly int levelCount;
         private readonly string key;

@@ -17,23 +17,79 @@ MonoBehaviour:
     goalTileType: 1
     goalTarget: 25
     seed: 42
-  - startingMoveCount: 22
+  - startingMoveCount: 28
     goalTileType: 2
-    goalTarget: 22
+    goalTarget: 18
     seed: 17
-  - startingMoveCount: 24
+  - startingMoveCount: 28
     goalTileType: 3
-    goalTarget: 25
+    goalTarget: 21
     seed: 73
-  - startingMoveCount: 26
+  - startingMoveCount: 28
     goalTileType: 4
-    goalTarget: 24
+    goalTarget: 22
     seed: 111
-  - startingMoveCount: 24
+  - startingMoveCount: 28
     goalTileType: 5
-    goalTarget: 28
+    goalTarget: 27
     seed: 202
   - startingMoveCount: 26
     goalTileType: 6
     goalTarget: 30
     seed: 314
+  - startingMoveCount: 26
+    goalTileType: 3
+    goalTarget: 24
+    seed: 478
+  - startingMoveCount: 28
+    goalTileType: 1
+    goalTarget: 29
+    seed: 442
+  - startingMoveCount: 28
+    goalTileType: 6
+    goalTarget: 28
+    seed: 482
+  - startingMoveCount: 24
+    goalTileType: 2
+    goalTarget: 24
+    seed: 410
+  - startingMoveCount: 30
+    goalTileType: 4
+    goalTarget: 31
+    seed: 423
+  - startingMoveCount: 26
+    goalTileType: 5
+    goalTarget: 26
+    seed: 424
+  - startingMoveCount: 30
+    goalTileType: 6
+    goalTarget: 30
+    seed: 421
+  - startingMoveCount: 24
+    goalTileType: 4
+    goalTarget: 26
+    seed: 435
+  - startingMoveCount: 28
+    goalTileType: 1
+    goalTarget: 29
+    seed: 476
+  - startingMoveCount: 30
+    goalTileType: 3
+    goalTarget: 33
+    seed: 481
+  - startingMoveCount: 28
+    goalTileType: 5
+    goalTarget: 32
+    seed: 448
+  - startingMoveCount: 24
+    goalTileType: 2
+    goalTarget: 26
+    seed: 432
+  - startingMoveCount: 28
+    goalTileType: 1
+    goalTarget: 31
+    seed: 400
+  - startingMoveCount: 30
+    goalTileType: 5
+    goalTarget: 35
+    seed: 429
