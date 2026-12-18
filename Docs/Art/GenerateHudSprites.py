@@ -1,8 +1,8 @@
 """HUD sprites from the approved B4-A Final Polish v3 design; Python standard library only.
 
-Run from any directory: python /path/to/GenerateHudSprites.py [--tier compact|regular|tall] [--buttons] [--out DIR]
+Run from any directory: python /path/to/GenerateHudSprites.py [--tier compact|regular|tall] [--buttons [--palette primary]] [--out DIR]
 The default tier is Compact. The output folder is Assets/Art/Hud/<Tier> for HUD sprites
-and Assets/Art/Hud/Buttons/<Tier> for the shared button controls.
+and Assets/Art/Hud/Buttons/<Tier> for the shared button controls (Buttons/Primary for --palette primary).
 
 Dimensions are in Canvas units (u) at the 1080-wide reference. Sprites are drawn at 2 pixels per
 unit and imported at 200 pixels per unit,
@@ -371,24 +371,39 @@ BUTTON_GEOMETRY = {'compact': (112, 34, 10, 12, 24),
                    'tall': (144, 40, 12, 14, 28)}
 
 
-def button_surface(width, height, radius, lip, state):
+# Lip, face stops (0%, 60%, 100%), stroke and highlight per palette. Standard is the shared gameplay
+# button; Primary is the Phase 18.5 violet-magenta Main Menu Play face (#D65CFF to #8030E0, approved
+# in Concept Revision B), drawn on the same geometry.
+BUTTON_PALETTES = {
+    'standard': {'lip': (10, 14, 54),
+                 'Normal': ([(46, 54, 136), (35, 42, 112), (29, 35, 96)], (150, 165, 255, .28), .12),
+                 'Highlighted': (None, (170, 185, 255, .5), .12),
+                 # Provisional muted palette for the later modal-dimmer review.
+                 'Disabled': ([(37, 42, 75), (31, 35, 65), (26, 30, 56)], (150, 165, 255, .16), .05)},
+    'primary': {'lip': (32, 10, 78),
+                'Normal': ([(214, 92, 255), (162, 66, 236), (128, 48, 224)], (246, 200, 255, .34), .16),
+                'Highlighted': (None, (252, 222, 255, .55), .16),
+                'Disabled': ([(84, 58, 122), (72, 48, 106), (62, 42, 94)], (246, 200, 255, .16), .05)},
+}
+
+
+def button_surface(width, height, radius, lip, state, palette='standard'):
     face_height = height - lip
     top = lip if state == 'Pressed' else 0
     face = rounded_rect(0, top, width, top + face_height, radius)
     inner = rounded_rect(2, top + 2, width - 2, top + face_height - 2, radius - 2)
     lowered = rounded_rect(2, top + 4, width - 2, top + face_height, radius - 2)
     canvas = Canvas(width, height)
+    colours = BUTTON_PALETTES[palette]
     canvas.paint(coverage(width, height, rounded_rect(0, 0, width, height, radius)),
-                 constant((10, 14, 54, 1)))
-    colors = [(46, 54, 136), (35, 42, 112), (29, 35, 96)]
-    stroke, highlight = (150, 165, 255, .28), .12
+                 constant((*colours['lip'], 1)))
+    colors, stroke, highlight = colours['Normal']
     if state == 'Highlighted':
-        colors = [tuple(round(c * 1.1) for c in rgb) for rgb in colors]
-        stroke = (170, 185, 255, .5)
+        # Brighten the Normal stops by 10% in sRGB, clamped to 8 bits.
+        colors = [tuple(min(255, round(c * 1.1)) for c in rgb) for rgb in colors]
+        stroke, highlight = colours['Highlighted'][1:]
     elif state == 'Disabled':
-        # Provisional muted palette for the later modal-dimmer review.
-        colors = [(37, 42, 75), (31, 35, 65), (26, 30, 56)]
-        stroke, highlight = (150, 165, 255, .16), .05
+        colors, stroke, highlight = colours['Disabled']
     stops = [(pos, (*rgb, 1)) for pos, rgb in zip((0, .6, 1), colors)]
     canvas.paint(coverage(width, height, face),
                  lambda row: mix(stops, ((row + .5) / SCALE - top) / face_height))
@@ -399,13 +414,15 @@ def button_surface(width, height, radius, lip, state):
     return canvas
 
 
-def button_sprites(tier):
+def button_sprites(tier, palette='standard'):
     height, radius, lip, offset, blur_radius = BUTTON_GEOMETRY[tier]
     width = 2 * radius + 4
-    sprites = {state + '.png': partial(button_surface, width, height, radius, lip, state)
+    sprites = {state + '.png': partial(button_surface, width, height, radius, lip, state, palette)
                for state in ('Normal', 'Highlighted', 'Pressed', 'Disabled')}
-    sprites['Shadow.png'] = partial(shadow, width, height, radius, offset, blur_radius,
-                                    3 * blur_radius // 2, (0, 0, 0, .4))
+    if palette == 'standard':
+        # The Main Menu buttons have no Shadow child, so the Primary set has no shadow sprite.
+        sprites['Shadow.png'] = partial(shadow, width, height, radius, offset, blur_radius,
+                                        3 * blur_radius // 2, (0, 0, 0, .4))
     return sprites
 
 
@@ -413,14 +430,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--tier', choices=TIERS, default='compact')
     parser.add_argument('--buttons', action='store_true', help='generate the shared gameplay button artwork')
+    parser.add_argument('--palette', choices=BUTTON_PALETTES, default='standard',
+                        help='button colours; primary (Main Menu Play) needs --buttons --tier regular')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
+    if args.palette != 'standard' and not (args.buttons and args.tier == 'regular'):
+        parser.error('--palette primary is only defined for --buttons --tier regular')
     root = Path(__file__).resolve().parents[2] / 'Assets/Art/Hud'
     sprites = TIERS[args.tier]
     if args.buttons:
         root = root / 'Buttons'
-        sprites = button_sprites(args.tier)
-    target = args.out or root / args.tier.title()
+        sprites = button_sprites(args.tier, args.palette)
+    folder = args.tier.title() if args.palette == 'standard' else args.palette.title()
+    target = args.out or root / folder
     target.mkdir(parents=True, exist_ok=True)
     for name, draw in sprites.items():
         data = draw().png()
