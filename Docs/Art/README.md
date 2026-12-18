@@ -140,6 +140,48 @@ RGBA32 (`R8G8B8A8_SRGB`), one mip level, 4.28 MiB of raw texel storage.
 The 9.1 artwork comparisons and 9.2 integration captures are in
 `Builds/Validation/Phase18Step2/step9_1/` and `step9_2/` (ignored).
 
+## Phase 18.5 — Main Menu background
+
+`Assets/Art/Backgrounds/MenuBackground.png` is the Main Menu illustration from the
+human-approved Concept Revision B (2026-12-18). It is a 720×1560 opaque sRGB image:
+- the navy-violet gradient with a soft light behind the title;
+- nebulae, kept calm behind the buttons, over a seeded starfield;
+- a ringed violet giant with a moon (top right), a teal world (left) and a warm dwarf
+  (bottom right);
+- a small distant spiral galaxy (top left);
+- five faint glints and a gentle vignette.
+
+No gameplay gem or other game art appears in it. The menu's `SpaceBackground` RawImage
+shows it with the gameplay background's top-anchored cover fit, so the controls sit over
+the calm centre on every screen shape. Gameplay keeps `GameplayBackground.png` unchanged.
+
+[GenerateMenuBackground.cs](GenerateMenuBackground.cs) is a .NET 10 file-based app that
+uses only the base class library. Run it from the repository root. The `--file` option
+is needed because Unity's generated `.csproj` files sit in the root:
+
+```powershell
+dotnet run --file Docs/Art/GenerateMenuBackground.cs -- Assets/Art/Backgrounds/MenuBackground.png
+```
+
+Output SHA-256 is
+`c431a2c9cd1dfdd7ee67a28246f7d08972dc007a7490979b751c0a8a144e5e83`
+(957,917 bytes). The PNG is byte-identical to the approved concept image and to repeated
+runs with SDK 10.0.401. The painting is deterministic. The PNG bytes also depend on the
+runtime's zlib, so a different .NET version can produce the same pixels in a different
+file.
+
+The texture was created by duplicating the gameplay background's importer settings,
+then replacing the pixels. The importer therefore matches exactly:
+- Default / 2D, sRGB, NPOT None, Clamp, Bilinear, no alpha, no mipmaps, non-readable,
+  2048 maximum;
+- Android override RGBA32 (`R8G8B8A8_SRGB`): 4.28 MiB of raw texel storage, loaded with
+  the scene.
+
+`MenuBackgroundImportTests` checks both backgrounds. The concept history (Revision A with
+gems, then Revision B) and the production captures are in
+`Builds/Validation/Phase18_5/step5_visual_concept/` and `step5_visual_implementation/`
+(ignored).
+
 ## Phase 18 — Shared gameplay button sprites
 
 `GenerateHudSprites.py --buttons --tier compact|regular|tall` writes one tier
@@ -183,6 +225,35 @@ the resting face throughout the press.
 | Tall/Normal | 624a2d6afaced7ff2b116b1ae41eddc671a71044ce2edde949dbd81b8b2ffbaf |
 | Tall/Pressed | bd4e77fa2a00fca608172fd42fa5caf9f3c2a950c6e1b5189104a39366fee737 |
 | Tall/Shadow | 5dca7a79d67fad6bc4a1925b4aa5eb6cd632ff82affd4b872ae3a5be33d3bc36 |
+
+### Phase 18.5 — Primary Play button (Main Menu)
+
+Generate with `python Docs/Art/GenerateHudSprites.py --buttons --tier regular --palette primary`.
+This writes `Assets/Art/Hud/Buttons/Primary/`, the violet-magenta face from the approved
+Concept Revision B. The four states use the Regular geometry, slicing and press shift, and
+the same state rules; only the colours change. The Main Menu buttons have no Shadow child,
+so there is no Primary shadow.
+
+| State | Face stops (0% / 60% / 100%) | Stroke | Highlight |
+| --- | --- | --- | --- |
+| Normal | `#D65CFF / #A242EC / #8030E0` | `#F6C8FF` at 34% | white 16% |
+| Highlighted | Normal brightened by 10% in sRGB, clamped | `#FCDEFF` at 55% | white 16% |
+| Pressed | Normal, with the face moved down by the 12 u lip | as Normal | as Normal |
+| Disabled | `#543A7A / #48306A / #3E2A5E` (provisional; Play is never disabled in use) | `#F6C8FF` at 16% | white 5% |
+
+The lip is the deep violet `#200A4E`. In the concept the dark navy lip stayed under the
+recoloured face. A violet lip keeps that depth and matches the face.
+
+The importer settings were duplicated from the Regular sprites, so they match exactly.
+`GameplayButtonSpriteImportTests` covers the four Primary sprites, which add 0.70 MiB of
+RGBA32. The `--palette` option left all 15 existing button PNGs byte-identical.
+
+| Button sprite | SHA-256 (PNG file) |
+| --- | --- |
+| Primary/Disabled | bc56fc92a7bc739142e217c905941af6151124857cc0053e1a81afa9d399aa33 |
+| Primary/Highlighted | 2066b1a97a4c2e38f0004a8d0efe80365fafe3ecb182f27e04a18697db171c5a |
+| Primary/Normal | d6e247a86de2c41338421c4e2eb0ce5462dd2555b8b0d4a68098ba490df77664 |
+| Primary/Pressed | 9f9012e36941d3ab54464d23786ff2d27cf7c816014ff60e9030a80b53c3ef34 |
 
 ## Phase 18 — Tall HUD sprites
 
@@ -345,6 +416,22 @@ No source sprites or font assets were changed by the consumer step.
 TextMeshPro reads only a variable font's default instance, which for Fredoka is Light (300), so [GenerateFredokaStatic.py](GenerateFredokaStatic.py) cuts the two static weights. It downloads the pinned files, checks their hashes and keeps the source's timestamps, so every run is byte-identical (verified three times, once in a fresh hash-checked environment). The static cuts are Modified Versions under the OFL: they keep the copyright and licence fields in their name table and stay under the OFL. Their outlines still overlap where the variable font's do; the font assets use SDFAA, which renders from an anti-aliased bitmap, so overlaps do not create artefacts.
 
 **TextMeshPro font assets** (`Assets/Fonts/Fredoka/Fredoka-Medium SDF.asset`, `Fredoka-SemiBold SDF.asset`): Static atlas, SDFAA (the unhinted variant, the usual choice for text drawn at many sizes; LiberationSans uses the hinted one), sampling 90, padding 9, 1024 × 1024, one non-readable Alpha8 atlas texture like LiberationSans SDF, and the same `TextMeshPro/Mobile/Distance Field` shader. Characters: ASCII 32–126 plus U+00B7 "·", added to each asset before it was switched to Static. Fallback: the existing LiberationSans SDF, which is also Static; no further fallback or localisation is planned. (LiberationSans SDF's own fallback list continues to TextMeshPro's pre-existing Dynamic `LiberationSans SDF - Fallback`, committed empty; HUD text never reaches it because every HUD character is in the Fredoka assets' own tables, which `FredokaFontAssetTests` checks without fallbacks.) The underlay material for the goal count is added in the HUD step that uses it.
+
+**Main Menu title material (Phase 18.5).** `Fredoka-SemiBold Title.mat` is a material
+preset copied from the SemiBold font material, so it keeps the same shader and atlas. It
+adds:
+- a `#221668` outline of width 0.5, with Face Dilate 0.5 so the outline sits fully outside
+  the glyph;
+- a centred soft underlay halo, `#8296FF` at 75%, with dilate 1 and softness 1.
+
+TMP rescales these values to fit the atlas's 9 px distance range (padding 8.83). The
+concept's wide glow cannot be reproduced with this atlas. The halo is therefore tighter,
+which is the softening the human asked for.
+
+The Title component adds a vertex gradient from white to `#D6C4FF`, multiplied by its
+existing colour, and 10 u side margins. The margins keep the padded glyph quads inside the
+title box. At the 700 u SafeArea the title auto-sizes to 89.1 u instead of 92.15 u, and it
+stays at 96 u elsewhere.
 
 **Distribution notice (release gate, 18.5):** whether the TTF files or only the generated atlases end up in the Android package is checked on the real AAB, not assumed. If font data is packaged, the copyright notice and OFL must accompany the distribution before shipping; an optional README acknowledgement can wait for Phase 23.
 

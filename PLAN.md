@@ -1765,24 +1765,33 @@ Classify issues before fixing them.
 
 # 24. Phase 18 — Presentation & Accessibility Polish
 
-**Status (2026-12-17):** Phases 18.2, 18.3 and 18.4 are technically
+**Status (2026-12-19):** Phases 18.2, 18.3 and 18.4 are technically
 accepted, with Editor validation complete. 18.4 added original sound
 effects, a shared Settings panel and a persistent sound preference. The
 revised privacy policy was published and verified live on 2026-12-17
-(website commit `4bb226a`, ledger commit `26e0f70`). The 18.5 full
-regression set the official baseline at 851 EditMode passes, 523
-PlayMode passes, three expected timing skips and zero failures; the
-Restart WatchList trigger did not fire. Personal review of the 18.3.2c
-in-game captures remains pending. The 18.5 Editor matrix ran (16
-captures, 455 geometry checks, no failures); its human review is
-pending. GitHub `main` is at `e9b2cf5`. Testers reported that the game was
-too short and too difficult. 18.5 Step 3 therefore expands the campaign
-from six to twenty levels in data only: Levels 2–5 are easier and Levels
-7–20 are appended. With human approval, code-4 progress is not carried
-over: a one-time reset into the stable `Match3.Progression.v2` key, which
-future releases keep. The change awaits review; its full regression is
-expected at 852 EditMode and 540 PlayMode passes. Detailed audio
-listening and the physical-device and release checks are pending in 18.5.
+(website commit `4bb226a`, ledger commit `26e0f70`). The 18.5 Step 1
+full regression at `26e0f70` passed 851 EditMode and 523 PlayMode
+tests, with three expected timing skips and zero failures. Personal
+review of the 18.3.2c in-game captures remains pending. The 18.5 Editor
+matrix ran (16 captures, 455 geometry checks, no failures); its human
+review is pending. GitHub `main` is at `e9b2cf5`. Testers reported that
+the game was too short and too difficult. 18.5 Step 3 therefore expanded
+the campaign from six to twenty levels in data only: Levels 2–5 are
+easier and Levels 7–20 are appended. With human approval, code-4 progress
+is not carried over: a one-time reset into the stable
+`Match3.Progression.v2` key, which future releases keep. That change is
+committed locally (`59e0910`, `c703e64`). Its full regression set the
+official baseline at 852 EditMode passes, 540 PlayMode passes, three
+expected timing skips and zero failures (1,392 passes); the Restart
+WatchList trigger did not fire. 18.5 Step 5 gives the Main Menu its own
+space illustration, a styled title and a violet-magenta primary Play
+button, from the approved Concept Revision B; gameplay art is unchanged.
+The human approved it and froze the presentation, and it is committed
+locally (`927b8c2`, `ef5017f`). Its full regression is projected at 858
+EditMode and 540 PlayMode passes. The release candidate remains 0.1.1
+(5), subject to separate approval. Detailed audio listening and the
+physical-device and release checks are pending in 18.5; device memory and
+performance measurement is in Phase 19.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 

@@ -2094,7 +2094,8 @@ future releases must preserve progression.
   remains, within the same data type, purpose and retention. No policy
   change is proposed.
 
-**Implementation (uncommitted for review).**
+**Implementation** (committed in `59e0910`, documented in `c703e64`; see
+Step 4 for its full regression).
 
 - `ProgressionStore.cs` (the only production C# change): `DefaultKey`
   changes from `Match3.Progression.v1` to `Match3.Progression.v2`, with a
@@ -2208,6 +2209,200 @@ Galaxplode artık 20 bölüm içeriyor ve ilk bölümler daha kolay. Bölümler 
    tester note. Then real player balance feedback in Closed Testing, the
    LG G7 route and `PHASE18_SUMMARY.md`.
 7. Human review of the Step 2 captures and the 18.3.2c captures.
+
+### 18.5 Step 4 — Full regression at `c703e64` (2026-12-18)
+
+With separate authorization, the twenty-level change was committed locally
+as `59e0910` (implementation and tests) and `c703e64` (documentation), two
+commits ahead of `origin/main` `e9b2cf5`. Each suite then ran once, without
+reruns, at Android/1080×1920, EditMode first. The human accepted the
+result on 2026-12-18 as the official baseline.
+
+| Suite | Window (UTC) | Total | Passed | Failed | Skipped |
+|---|---|---:|---:|---:|---:|
+| EditMode | 17:14:26–17:14:36 | 852 | 852 | 0 | 0 |
+| PlayMode | 17:14:54–17:16:54 | 543 | 540 | 0 | 3 |
+
+That is **1,392 successful tests** with zero failures. The three skips are
+the expected `[Explicit]` `FrameRateTimingTests` cases at 30, 60 and
+120 fps.
+
+**Case reconciliation** against the Step 1 XML at `e9b2cf5`, by full name
+and multiplicity:
+
+- EditMode: 851 − 2 + 3 = 852 (849 unique names).
+  - Removed: `ProductionCatalog_HasSixDistinctStartsAndGoals_AndKeepsLevelOne`
+    and `IndexOutsideProductionCatalog_IsRejected(6)`.
+  - Added: `ProductionCatalog_HasTheApprovedTwentyLevels_AndKeepsTheCodeFourIdentities`,
+    `IndexOutsideProductionCatalog_IsRejected(20)` and
+    `ProgressionStoreTests.Load_AfterTheCatalogGrows_KeepsTheSavedNextLevel`.
+  - The three known duplicate `System.String[]` pairs are unchanged.
+- PlayMode: 526 + 17 = 543, with nothing removed.
+  - `CatalogLevel_StartsWithItsConfiguration_…(6)` to `(19)`.
+  - The three production-key progression tests in `SceneTouchInputTests`.
+
+**Restart WatchList.** `GameplayConfirmation_…(Restart, False/True)`
+passed at positions 477–478 of 543, and
+`Restart_HeldAcrossTierSwitch_…(False/True)` at 512–513. The trigger did
+not fire. The mandatory comparison against `ba282de` remains in force if
+the assertion recurs.
+
+**Input System, runner and FMOD.** The PlayMode XML and both Editor log
+slices contain no `statePtr`, `KEYS`/`TSCR`, `Cached unprocessed value`,
+`PlayModeRunTask`, `NullReferenceException` or FMOD entries. The one-time
+Step 1 FMOD output-device error did not recur. All WatchList entries
+remain open.
+
+**Console.**
+
+- EditMode: five runner and MCP housekeeping entries, with no errors or
+  warnings.
+- PlayMode: 58 entries, matching Step 1 apart from the absent FMOD entry
+  (59 − 1).
+  - 10 "no audio listeners" warnings.
+  - 2 expected `GameSoundEffects` configuration exceptions.
+  - 9 `SafeAreaLayout` configuration exceptions.
+  - 2 "Board camera fitting paused" warnings.
+  - 31 geometry diagnostic lines.
+  - Runner housekeeping.
+
+**Editor state.**
+
+- **Preflight deviation:** after its 15:36Z restart, the Editor was found
+  idle in Play Mode at the Main Menu, with no progress written. Claude
+  explained why, then exited Play Mode before the run.
+- **Postflight:** Android/1080×1920, Very Low, Run In Background off,
+  DSP 1024, listener volume 1, SampleScene clean.
+- **Preferences:** `Match3.Progression.v1` = 1, no v2 key, no sound key.
+  The only test key is the pre-existing `Match3.Tests.Flow.…` key,
+  untouched.
+
+**Evidence.** The ignored `Builds/Validation/Phase18_5/step4_full_regression/`
+holds both XML files, the Editor log slices, the Console records, the
+preflight and postflight readbacks, the reconciliation and
+`SHA256SUMS.txt` (15 entries, all verified):
+
+- `EditMode.xml`: `e4c5d2de0d7949abe77d9c95b1fc2593bfb5683de24c7c9e6340fe282a24888e`
+- `PlayMode.xml`: `697f273a91f8bc5f97935bd1f1a1a8380ba5a7e43f12ecdad9afbeb652f1bc98`
+
+### 18.5 Step 5 — Main Menu visual polish (2026-12-18)
+
+The Step 4 regression at `c703e64` is this step's baseline. On 2026-12-19
+the human approved the implementation and froze the presentation. That
+followed GPT's independent check of the evidence archive: the manifest
+hashes, the 16 captures, the geometry checks, the PlayMode XML and the
+Restart cases. The work is committed locally as `927b8c2` (generators and
+art) and `ef5017f` (scene and tests), with this record. The font atlas is
+not rebuilt, and no further visual refinement is planned.
+
+**Decision.** The human chose Option C for the menu: a menu-only
+illustration, a styled title and a prominent primary Play button.
+Gameplay art, layout and behaviour are unchanged. Two concept rounds came
+first, both in the ignored `step5_visual_concept/`:
+- Revision A had five floating Orbital gems.
+- Revision B removed the gems and halos without replacing them with
+  gameplay icons, and added a small distant galaxy and faint glints.
+
+The human approved Revision B with two notes: soften the title glow if
+needed, and clean up the mockup's Play recolour artefacts.
+
+**Implementation.**
+
+- `MenuBackground.png` (720×1560, Android RGBA32, +4.28 MiB) comes from the
+  new [GenerateMenuBackground.cs](../Art/GenerateMenuBackground.cs). It is
+  byte-identical to the approved Revision B artwork. Its importer settings
+  were duplicated from the gameplay background's.
+- `Assets/Art/Hud/Buttons/Primary/` holds the four Play states from
+  `GenerateHudSprites.py --palette primary`. They use the Regular geometry,
+  borders and press shift, and add 0.70 MiB. The standard sprites
+  regenerate byte-identically.
+- `Fredoka-SemiBold Title.mat` is a TMP preset on the existing mobile SDF
+  shader, with a deep-violet outline and a centred lilac underlay halo.
+  - The atlas's 9 px distance range cannot draw the concept's wide glow,
+    so the halo is tighter. That is the requested softening.
+- `SampleScene` edits four objects:
+  - the `SpaceBackground` texture;
+  - the Title's material, vertex gradient (white to `#D6C4FF`) and 10 u side
+    margins;
+  - the PlayButton's sprite and Sprite Swap states.
+
+  The scene diff is these 11 lines only. Saving from the Editor also wrote
+  unrelated in-memory drift: gameplay label colour caches and HUD prefab
+  layout values. That save was discarded, and the scene was rebuilt from
+  `HEAD` plus the four objects exactly as Unity serialised them.
+- Settings, Privacy Policy, the gameplay background, Core, audio, Settings
+  behaviour, packages and Android configuration are unchanged.
+- The margins keep the padded title quads inside the box. The title stays
+  at 96 u, and at the 700 u SafeArea it auto-sizes to 89.1 u instead of
+  92.15 u.
+
+**Tests.**
+
+- `SceneTouchInputTests`:
+  - The title test now checks the preset (same shader and atlas, outline,
+    halo, padding within the atlas range), the gradient and the margins.
+  - The menu button test is renamed
+    `MainMenu_Buttons_PrimaryPlayAndRegularPrivacy_AtNativeHeight_WithStationaryLabels`
+    and checks each sprite's folder.
+  - The background test checks that the menu has its own 720×1560 texture
+    with the gameplay cover fit, and that gameplay keeps
+    `GameplayBackground`.
+- `GameplayButtonSpriteImportTests` gains four Primary cases.
+- The new `MenuBackgroundImportTests` checks both backgrounds' importer
+  settings (two cases).
+- Expected full regression: 858 EditMode passes (+6) and 540 PlayMode
+  passes (three cases renamed). Totals: 3 Explicit skips and 1,398 passes.
+
+**Focused validation.**
+
+- EditMode: 30 of 30 passed (button imports, background imports, Fredoka
+  font assets).
+- PlayMode: 87 of 87 passed (`SceneTouchInputTests` and
+  `MainMenuViewTests`).
+- The Console showed only the known board-camera layout messages and test
+  runner housekeeping. There were no Input System or FMOD entries, and the
+  Restart WatchList cases passed.
+- The compile showed one existing CS0618 warning, at line 213.
+
+**Visual evidence.** The ignored
+`Builds/Validation/Phase18_5/step5_visual_implementation/` holds the
+results of the accepted Step 2 capture routine, with two changes: the
+output folder, and that Play now uses the Primary art.
+- **Result:** 16 captures and 455 geometry checks with no failures. The
+  title glyphs sit 76.96 px above the Play target (51.31 px at 720×1280).
+- **Gameplay:** sets B and C differ from Step 2 only in the HUD's "1 / 20"
+  (the committed twenty-level campaign). Gameplay is otherwise unchanged.
+- **Artefacts:** the mockup's Play artefacts are gone in the real sprite.
+- **Title tuning:** the first capture run used weaker title settings. It
+  is kept in `iteration1_title_v1/`; its single failure, the padded title
+  quads at 700 u, led to the margins.
+- **Cleanup:** the cleanup readback matched the preflight.
+
+**Remaining before release** (supersedes the Step 3 list).
+
+1. Done 2026-12-19: human visual approval and the local commits.
+2. One full regression on the committed change. The projection is 858
+   EditMode and 540 PlayMode passes, 3 Explicit skips and 0 failures
+   (1,398 passes). It is not the official baseline until the human
+   reviews the result.
+3. Push (separate approval).
+4. The code-5 candidate stays `0.1.1 (5)`, with the steps from the Step 3
+   list. The version fields stay `0.1.0 (4)` until that separate approval.
+5. S23 checks from the Step 3 list: the one-time progression reset into
+   the stable `Match3.Progression.v2` key, audio, touch and the Settings
+   tap-through. Also check the new menu's appearance on the OLED display,
+   including banding in the illustrated background's gradients.
+6. Before Closed promotion, as in the Step 3 list. Store screenshot
+   `04-MainMenu` must also be recaptured for the new menu.
+7. Human review of the Step 2 captures and the 18.3.2c captures.
+8. Phase 19 measures the real device memory and performance. The
+   estimate here is raw texel storage only:
+   - `MenuBackground` adds about 4.28 MiB (720×1560 RGBA32, no mips);
+   - the four Primary sprites add about 0.70 MiB;
+   - about 4.98 MiB in total.
+
+   SampleScene references both backgrounds, so both are expected to stay
+   loaded together.
 
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
