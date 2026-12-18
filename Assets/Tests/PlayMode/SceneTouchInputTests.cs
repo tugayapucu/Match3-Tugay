@@ -452,6 +452,8 @@ namespace Match3.Presentation.Tests
 
         // Step 11.2: Fredoka SemiBold in the ink colour, auto-sized up to 96 u. It renders at 96 where the 800 u box fits,
         // and shrinks on one line, with every glyph inside its box, in the narrow 700 u SafeArea.
+        // Phase 18.5: the title's own material preset adds a deep-violet outline and a soft lilac halo, and a vertex
+        // gradient fades the face to lilac. The glyph quads carry that effect padding, so 10 u side margins keep it inside.
         [UnityTest]
         public IEnumerator MainMenu_Title_ReadsGalaxplode_OnOneLine_WithoutOverflow([Values(false, true)] bool narrow)
         {
@@ -481,7 +483,26 @@ namespace Match3.Presentation.Tests
             Assert.That(safeRect.Contains(titleRect.min) && safeRect.Contains(titleRect.max), Is.True);
 
             Assert.That(title.font.name, Is.EqualTo("Fredoka-SemiBold SDF"));
-            Assert.That(title.fontSharedMaterial, Is.SameAs(title.font.material));
+            var preset = title.fontSharedMaterial;
+            Assert.That(preset, Is.Not.SameAs(title.font.material), "The title has its own preset; other text keeps the base material.");
+            Assert.That(preset.name, Is.EqualTo("Fredoka-SemiBold Title"));
+            Assert.That(preset.shader, Is.SameAs(title.font.material.shader), "No new shader.");
+            Assert.That(preset.mainTexture, Is.SameAs(title.font.atlasTexture));
+            Assert.That(preset.IsKeywordEnabled("OUTLINE_ON") && preset.IsKeywordEnabled("UNDERLAY_ON"), Is.True);
+            Assert.That((Color32)preset.GetColor("_OutlineColor"), Is.EqualTo(new Color32(34, 22, 104, 255)));
+            Assert.That(preset.GetFloat("_OutlineWidth"), Is.EqualTo(0.5f));
+            Assert.That(preset.GetFloat("_FaceDilate"), Is.EqualTo(preset.GetFloat("_OutlineWidth")),
+                "The outline sits outside the glyph, so the letters keep their weight.");
+            Assert.That((Color32)preset.GetColor("_UnderlayColor"), Is.EqualTo(new Color32(130, 150, 255, 190)));
+            Assert.That(preset.GetFloat("_UnderlayOffsetX") == 0f && preset.GetFloat("_UnderlayOffsetY") == 0f, Is.True,
+                "A centred halo, not a drop shadow.");
+            Assert.That(TMPro.ShaderUtilities.GetPadding(preset, false, false), Is.LessThanOrEqualTo((float)title.font.atlasPadding),
+                "The outline and halo fit the atlas's distance range.");
+            Assert.That(title.margin, Is.EqualTo(new Vector4(10f, 0f, 10f, 0f)));
+            Assert.That(title.enableVertexGradient, Is.True);
+            var gradient = title.colorGradient;
+            Assert.That(new[] { (Color32)gradient.topLeft, (Color32)gradient.topRight, (Color32)gradient.bottomLeft, (Color32)gradient.bottomRight },
+                Is.EqualTo(new[] { new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(214, 196, 255, 255), new Color32(214, 196, 255, 255) }));
             Assert.That(title.fontStyle, Is.EqualTo(TMPro.FontStyles.Normal));
             Assert.That((Color32)title.color, Is.EqualTo(new Color32(244, 246, 255, 255)));
             Assert.That(title.enableAutoSizing, Is.True);
@@ -503,11 +524,12 @@ namespace Match3.Presentation.Tests
             }
         }
 
-        // Step 11.2: Play and Privacy Policy reuse the Regular gameplay button art at its native 480×136 u size, with
+        // Step 11.2: Play and Privacy Policy use the Regular gameplay button geometry at its native 480×136 u size, with
         // Sprite Swap states, a stationary label and the face as the only, rectangular, raycast target. Privacy is
         // secondary through its muted label. Every caption fits on one line at its design size, in every layout.
+        // Phase 18.5: Play uses the violet-magenta Primary set (same size, borders and press shift); Privacy keeps Regular.
         [UnityTest]
-        public IEnumerator MainMenu_ButtonsReuseRegularArt_AtNativeHeight_WithStationaryLabels(
+        public IEnumerator MainMenu_Buttons_PrimaryPlayAndRegularPrivacy_AtNativeHeight_WithStationaryLabels(
             [Values("Full", "Asymmetric", "Narrow700")] string layoutCase)
         {
             Assert.That(flow.ReturnToMenu(), Is.True);
@@ -558,6 +580,11 @@ namespace Match3.Presentation.Tests
                 Assert.That(states.selectedSprite, Is.SameAs(states.highlightedSprite));
                 foreach (var state in new[] { states.highlightedSprite, states.pressedSprite, states.disabledSprite })
                     Assert.That(state.rect.size, Is.EqualTo(image.sprite.rect.size), state.name);
+#if UNITY_EDITOR
+                string folder = "Assets/Art/Hud/Buttons/" + (primary ? "Primary/" : "Regular/");
+                foreach (var sprite in new[] { image.sprite, states.highlightedSprite, states.pressedSprite, states.disabledSprite })
+                    Assert.That(UnityEditor.AssetDatabase.GetAssetPath(sprite), Is.EqualTo(folder + sprite.name + ".png"), control.name);
+#endif
                 Assert.That(button.GetComponentsInChildren<Graphic>().Where(g => g.raycastTarget), Is.EquivalentTo(new Graphic[] { image }));
 
                 var label = button.GetComponentInChildren<TMPro.TMP_Text>();
@@ -622,8 +649,9 @@ namespace Match3.Presentation.Tests
             }
         }
 
-        // Step 11.2: the menu shows the gameplay starfield through a decorative RawImage that reuses the same texture
-        // and top-anchored cover fit, so the stars do not move when Play starts. The opaque base still blocks input.
+        // Step 11.2: the menu shows a decorative space background through a RawImage with the gameplay background's
+        // top-anchored cover fit. The opaque base still blocks input. Phase 18.5: the menu has its own 720×1560
+        // illustration (planets, nebulae, a distant galaxy); gameplay keeps the original starfield.
         [UnityTest]
         public IEnumerator MainMenu_SpaceBackground_MatchesGameplayCover_AndTakesNoInput([Values(false, true)] bool asymmetricSafeArea)
         {
@@ -647,7 +675,10 @@ namespace Match3.Presentation.Tests
                 Is.EquivalentTo(new[] { typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(AspectRatioFitter) }));
             var image = space.GetComponent<RawImage>();
             var fitter = space.GetComponent<AspectRatioFitter>();
-            Assert.That(image.texture, Is.SameAs(gameplay.texture));
+            Assert.That(image.texture.name, Is.EqualTo("MenuBackground"));
+            Assert.That(gameplay.texture.name, Is.EqualTo("GameplayBackground"), "Gameplay keeps the original starfield.");
+            Assert.That(new Vector2(image.texture.width, image.texture.height),
+                Is.EqualTo(new Vector2(gameplay.texture.width, gameplay.texture.height)), "The same 720×1560 size, so the same fit.");
             Assert.That(image.uvRect, Is.EqualTo(gameplay.uvRect));
             Assert.That(image.color, Is.EqualTo(Color.white));
             Assert.That(image.raycastTarget, Is.False);
@@ -657,7 +688,7 @@ namespace Match3.Presentation.Tests
 
             Rect menuCover = ScreenRect(image.rectTransform);
             Rect gameplayCover = BackgroundScreenRect(gameplay.rectTransform);
-            Assert.That(Vector2.Distance(menuCover.min, gameplayCover.min), Is.LessThan(0.5f), "Same cover, so the stars line up.");
+            Assert.That(Vector2.Distance(menuCover.min, gameplayCover.min), Is.LessThan(0.5f), "The same cover as gameplay.");
             Assert.That(Vector2.Distance(menuCover.max, gameplayCover.max), Is.LessThan(0.5f));
             Assert.That(menuCover.xMin <= 0.1f && menuCover.yMin <= 0.1f && menuCover.xMax >= Screen.width - 0.1f
                 && Mathf.Abs(menuCover.yMax - Screen.height) < 0.1f, Is.True, "Top-anchored and covering the screen.");

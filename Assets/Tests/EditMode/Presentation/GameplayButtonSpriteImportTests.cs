@@ -20,6 +20,11 @@ namespace Match3.Presentation.Tests
         [TestCase("Tall/Pressed", 168, 288, 80, 512)]
         [TestCase("Tall/Disabled", 168, 288, 80, 512)]
         [TestCase("Tall/Shadow", 336, 456, 164, 512)]
+        // Phase 18.5: the Main Menu Play button's Primary palette on the Regular geometry (no shadow sprite).
+        [TestCase("Primary/Normal", 168, 272, 80, 512)]
+        [TestCase("Primary/Highlighted", 168, 272, 80, 512)]
+        [TestCase("Primary/Pressed", 168, 272, 80, 512)]
+        [TestCase("Primary/Disabled", 168, 272, 80, 512)]
         public void Sprite_KeepsTierHeightAndHorizontalCaps(
             string name, int width, int height, int horizontalBorder, int maxSize)
         {
