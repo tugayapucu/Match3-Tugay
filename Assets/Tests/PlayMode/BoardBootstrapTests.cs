@@ -247,6 +247,53 @@ namespace Match3.Presentation.Tests
             Assert.That(controller.enabled, Is.True);
         }
 
+        // Phase 18.6.1: the production path (bootstrap, input, runner, Core) gives the Wisp the session's outstanding
+        // goal. The precondition shows that the same fresh targeting stream, without the goal, flies elsewhere.
+        [UnityTest]
+        public IEnumerator WispSwap_InASession_FliesToTheOutstandingGoalColour()
+        {
+            yield return StartBootstrap();
+            // A longer clear keeps the cleared Board visible for many frames before gravity runs.
+            typeof(BoardView).GetField("clearDuration", Fields).SetValue(boardView, 0.3f);
+            var board = CurrentBoard();
+            board.CopyTilesFrom(BoardFromRows("RBGBG", "BGBGB", "GBGBG", "BGBGB", "GBGBG"));
+            var wisp = new GridPosition(2, 0);
+            var partner = new GridPosition(1, 0);
+            var goalTile = new GridPosition(0, 4);
+            board.SetTile(wisp, TileType.Propeller);
+            boardView.Render(board);
+
+            var swapped = new Board(Size, Size);
+            swapped.CopyTilesFrom(board);
+            swapped.TrySwapAdjacent(wisp, partner);
+            var unpreferred = SpecialEffects.Plan(swapped, SwapValidator.Analyze(swapped, wisp, partner).InitialActivations,
+                new System.Random(unchecked(definition.Seed ^ 0x5EED1234)));
+            Assert.That(unpreferred.Effects[0].RemoteTarget, Is.Not.EqualTo(goalTile),
+                "Precondition: without the goal the same stream would hit another cell.");
+
+            Click(wisp);
+            Click(partner);
+            Assert.That(controller.IsInputLocked, Is.True, "The Wisp swap is a move.");
+            bool sawEffectClear = false;
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (controller.IsInputLocked)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The move did not finish.");
+                // The Wisp now stands on the partner cell; it is cleared with its whole plan in one step.
+                if (!sawEffectClear && board.GetTile(partner) == TileType.Empty)
+                {
+                    sawEffectClear = true;
+                    Assert.That(board.GetTile(goalTile), Is.EqualTo(TileType.Empty),
+                        "The remote hit is the only Red: the outstanding goal colour.");
+                }
+
+                yield return null;
+            }
+
+            Assert.That(sawEffectClear, Is.True, "The effect clear should be observed before gravity.");
+            Assert.That(bootstrap.LevelProgress.GoalProgress, Is.GreaterThanOrEqualTo(1));
+        }
+
         [UnityTest]
         public IEnumerator ValidMoveResolved_GoalReached_WinsAndDisablesInput()
         {
@@ -727,7 +774,12 @@ namespace Match3.Presentation.Tests
                                 candidates.Add(cell);
                                 outsideViews.Add(boardView.GetTileView(cell));
                             }
-                    GridPosition expectedTarget = candidates[expectedTargeting.Next(candidates.Count)];
+                    // Phase 18.6.1: the Red goal (1000 needed) is outstanding and the takeoff covers only one Red, so the
+                    // Wisp draws only among the Red candidates, in the same Y-then-X order and with one draw.
+                    var goalCandidates = candidates.FindAll(cell => board.GetTile(cell) == TileType.Red);
+                    Assert.That(goalCandidates.Count, Is.EqualTo(4), "Fixture: four Reds lie outside the takeoff.");
+                    GridPosition expectedTarget = goalCandidates[expectedTargeting.Next(goalCandidates.Count)];
+                    Assert.That(board.GetTile(expectedTarget), Is.EqualTo(TileType.Red));
                     Click(first);
                     Click(second);
                     Assert.That(controller.IsInputLocked, Is.True);
@@ -761,6 +813,10 @@ namespace Match3.Presentation.Tests
                     Assert.That(controller.SelectedPosition, Is.Null);
                     Assert.That(MatchFinder.FindMatches(board), Is.Empty);
                     Assert.That(ReadTiles(), Has.No.Member(TileType.Empty));
+                    // Phase 18.6.1: with the goal-preferring target this fixture's first move leaves no legal move, so
+                    // dead-board recovery re-renders as the move unlocks. As in AssertFreshLevel, check views one frame
+                    // later, after the replaced views' deferred Destroy; the Board is unchanged by the wait.
+                    yield return null;
                     AssertViewsMatchBoard();
                     if (session == 0)
                     {

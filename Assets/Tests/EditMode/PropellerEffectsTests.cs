@@ -221,6 +221,199 @@ namespace Match3.Core.Tests
             Assert.That(Snapshot(board), Is.EqualTo(before));
         }
 
+        // Phase 18.6.1: an outstanding goal narrows the remote pool to its colour. The draw is still one bounded draw
+        // from the same stream; without a preference every existing expectation above is unchanged.
+        [Test]
+        public void GoalPreference_DrawsOnlyAmongGoalColourCandidates_InYThenXOrder()
+        {
+            var board = TestBoards.Create("GBGBR", "BGFGB", "RBGBG");
+            var activation = new[] { new SpecialActivation(new GridPosition(2, 1)) };
+
+            var unpreferred = new IndexRandom(1);
+            var before = SpecialEffects.Plan(board, activation, unpreferred);
+            var preferred = new IndexRandom(1);
+            var plan = SpecialEffects.Plan(board, activation, preferred, new TargetPreference(TileType.Red, 5));
+
+            Assert.That(unpreferred.LastBound, Is.EqualTo(10), "Without a goal, all ten cells outside the takeoff remain eligible.");
+            Assert.That(before.Effects[0].RemoteTarget, Is.EqualTo(new GridPosition(1, 0)));
+            Assert.That(preferred.LastBound, Is.EqualTo(2), "Only the two Reds are drawn from.");
+            Assert.That(preferred.Calls, Is.EqualTo(1));
+            Assert.That(plan.Effects[0].RemoteTarget, Is.EqualTo(new GridPosition(4, 2)), "Index 1 of (0,0), (4,2).");
+        }
+
+        // The takeoff already clears the last Red the goal needs, so this flight no longer prefers Red.
+        [TestCase(1, 10)]
+        [TestCase(2, 1)]
+        public void GoalPreference_AppliesOnlyWhileTheChainLeavesTheGoalIncomplete(int remaining, int expectedBound)
+        {
+            var board = TestBoards.Create("GBGBR", "BGFGB", "GBRBG");
+            var random = new IndexRandom(0);
+
+            SpecialEffects.Plan(board, new[] { new SpecialActivation(new GridPosition(2, 1)) }, random,
+                new TargetPreference(TileType.Red, remaining));
+
+            Assert.That(random.LastBound, Is.EqualTo(expectedBound));
+            Assert.That(random.Calls, Is.EqualTo(1));
+        }
+
+        // An earlier effect in the same chain (the row Beam) already plans two Reds. With two needed the later Wisp
+        // flies anywhere; with three needed it still takes the remaining Red.
+        [TestCase(2, 4, 3, 1)]
+        [TestCase(3, 1, 3, 2)]
+        public void GoalPreference_CountsGoalTilesPlannedByEarlierEffects(int remaining, int expectedBound,
+            int targetX, int targetY)
+        {
+            var board = TestBoards.Create("BGBR", "GFGB", "HRRB");
+            var random = new IndexRandom(0);
+
+            var plan = SpecialEffects.Plan(board, new[]
+            {
+                new SpecialActivation(new GridPosition(1, 1)),
+                new SpecialActivation(new GridPosition(0, 0))
+            }, random, new TargetPreference(TileType.Red, remaining));
+
+            Assert.That(plan.Effects[0].Type, Is.EqualTo(TileType.HorizontalRocket));
+            Assert.That(plan.Effects[1].Type, Is.EqualTo(TileType.Propeller));
+            Assert.That(random.LastBound, Is.EqualTo(expectedBound));
+            Assert.That(plan.Effects[1].RemoteTarget, Is.EqualTo(new GridPosition(targetX, targetY)));
+        }
+
+        [Test]
+        public void GoalPreference_WithoutAGoalColourCandidate_KeepsTheUnpreferredDraw()
+        {
+            var board = TestBoards.Create("GBGBR", "BGFGB", "RBGBG");
+            var activation = new[] { new SpecialActivation(new GridPosition(2, 1)) };
+            var unpreferred = new IndexRandom(3);
+            var preferred = new IndexRandom(3);
+
+            var before = SpecialEffects.Plan(board, activation, unpreferred);
+            var plan = SpecialEffects.Plan(board, activation, preferred, new TargetPreference(TileType.Yellow, 4));
+
+            Assert.That(preferred.LastBound, Is.EqualTo(unpreferred.LastBound));
+            Assert.That(preferred.Calls, Is.EqualTo(1));
+            Assert.That(plan.Effects[0].RemoteTarget, Is.EqualTo(before.Effects[0].RemoteTarget));
+            Assert.That(plan.RemovedPositions, Is.EqualTo(before.RemovedPositions));
+        }
+
+        [Test]
+        public void GoalPreference_WithNoCandidate_DrawsNothing()
+        {
+            var board = TestBoards.Create("RFR");
+            var random = new IndexRandom(0);
+
+            var plan = SpecialEffects.Plan(board, new[] { new SpecialActivation(new GridPosition(1, 0)) }, random,
+                new TargetPreference(TileType.Red, 9));
+
+            Assert.That(plan.Effects[0].RemoteTarget, Is.Null);
+            Assert.That(random.Calls, Is.Zero);
+        }
+
+        // Goal tiles outrank a special; without one, a special stays a valid target and still chains.
+        [Test]
+        public void GoalPreference_OutranksSpecials_AndTheFallbackKeepsSpecialTargets()
+        {
+            var withGoal = TestBoards.Create("F.RV");
+            var random = new IndexRandom(0);
+            var plan = SpecialEffects.Plan(withGoal, new[] { new SpecialActivation(new GridPosition(0, 0)) }, random,
+                new TargetPreference(TileType.Red, 3));
+            Assert.That(plan.Effects[0].RemoteTarget, Is.EqualTo(new GridPosition(2, 0)));
+            Assert.That(random.LastBound, Is.EqualTo(1));
+            Assert.That(plan.Effects.Count, Is.EqualTo(1));
+
+            var withoutGoal = TestBoards.Create("F.BV");
+            random = new IndexRandom(1);
+            plan = SpecialEffects.Plan(withoutGoal, new[] { new SpecialActivation(new GridPosition(0, 0)) }, random,
+                new TargetPreference(TileType.Red, 3));
+            Assert.That(random.LastBound, Is.EqualTo(2), "Blue and the Beam are both eligible.");
+            Assert.That(plan.Effects[0].RemoteTarget, Is.EqualTo(new GridPosition(3, 0)));
+            Assert.That(plan.Effects[1].Type, Is.EqualTo(TileType.VerticalRocket), "The hit special joins the chain.");
+        }
+
+        // Two Wisps from one swap: the second sees the first one's Red as planned and, once the goal is covered,
+        // flies anywhere. Still one draw per Wisp.
+        [TestCase(3, 5, 1)]
+        [TestCase(1, 3, 3)]
+        public void GoalPreference_TwoPropellerSwap_SecondFlightSeesTheFirstFlightsGoalTile(int remaining,
+            int secondTargetX, int secondBound)
+        {
+            var board = TestBoards.Create("FFRGBR");
+            var first = new GridPosition(0, 0);
+            var second = new GridPosition(1, 0);
+            board.TrySwapAdjacent(first, second);
+            var move = SwapValidator.Analyze(board, first, second);
+            var random = new IndexRandom(0);
+
+            var plan = SpecialEffects.Plan(board, move.InitialActivations, random,
+                new TargetPreference(TileType.Red, remaining));
+
+            Assert.That(plan.Effects[0].RemoteTarget, Is.EqualTo(new GridPosition(2, 0)), "First Red of two.");
+            Assert.That(plan.Effects[1].RemoteTarget, Is.EqualTo(new GridPosition(secondTargetX, 0)));
+            Assert.That(random.LastBound, Is.EqualTo(secondBound));
+            Assert.That(random.Calls, Is.EqualTo(2));
+        }
+
+        // Spectrum Core + Wisp: the Core takes the Reds first, so the Wisp's goal pool is empty and it keeps the
+        // existing single remaining target.
+        [Test]
+        public void GoalPreference_LightBallPlusPropellerSwap_KeepsTheExistingCombinationResult()
+        {
+            var board = TestBoards.Create("FLRRB");
+            var first = new GridPosition(0, 0);
+            var second = new GridPosition(1, 0);
+            board.TrySwapAdjacent(first, second);
+            var move = SwapValidator.Analyze(board, first, second);
+            var random = new IndexRandom(0);
+
+            var plan = SpecialEffects.Plan(board, move.InitialActivations, random,
+                new TargetPreference(TileType.Red, 5));
+
+            Assert.That(plan.Effects[1].RemoteTarget, Is.EqualTo(new GridPosition(4, 0)));
+            Assert.That(random.LastBound, Is.EqualTo(1));
+            Assert.That(plan.RemovedPositions.Count, Is.EqualTo(5));
+        }
+
+        // Seeded streams: same board, same seed, same target; and the stream advances by exactly one bounded draw.
+        [Test]
+        public void GoalPreference_SeededStream_IsDeterministicAndAdvancesByOneDraw()
+        {
+            var activation = new[] { new SpecialActivation(new GridPosition(2, 1)) };
+            var goal = new TargetPreference(TileType.Red, 5);
+            var firstStream = new Random(1234);
+            var secondStream = new Random(1234);
+
+            var firstPlan = SpecialEffects.Plan(TestBoards.Create("GBGBR", "BGFGB", "RBGBG"), activation, firstStream, goal);
+            var secondPlan = SpecialEffects.Plan(TestBoards.Create("GBGBR", "BGFGB", "RBGBG"), activation, secondStream, goal);
+            var reference = new Random(1234);
+            reference.Next(2);
+
+            Assert.That(secondPlan.Effects[0].RemoteTarget, Is.EqualTo(firstPlan.Effects[0].RemoteTarget));
+            Assert.That(firstStream.Next(), Is.EqualTo(reference.Next()), "Exactly one draw of bound two was consumed.");
+        }
+
+        [Test]
+        public void TargetPreference_RejectsNonColoursAndCompletedGoals()
+        {
+            Assert.Throws<ArgumentException>(() => new TargetPreference(TileType.Propeller, 1));
+            Assert.Throws<ArgumentException>(() => new TargetPreference(TileType.Empty, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TargetPreference(TileType.Red, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TargetPreference(TileType.Red, -1));
+        }
+
+        // A default struct bypasses the constructor; Plan rejects it before the Propeller can draw.
+        [Test]
+        public void GoalPreference_DefaultValue_IsRejectedBeforeAnyTargetingDraw()
+        {
+            var board = TestBoards.Create("GBGBR", "BGFGB", "RBGBG");
+            var before = Snapshot(board);
+            var random = new IndexRandom(0);
+
+            Assert.Throws<ArgumentException>(() => SpecialEffects.Plan(board,
+                new[] { new SpecialActivation(new GridPosition(2, 1)) }, random, default(TargetPreference)));
+
+            Assert.That(random.Calls, Is.Zero);
+            Assert.That(Snapshot(board), Is.EqualTo(before));
+        }
+
         private static TileType[,] Snapshot(Board board)
         {
             var snapshot = new TileType[board.Width, board.Height];

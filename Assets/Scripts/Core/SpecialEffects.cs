@@ -7,8 +7,10 @@ namespace Match3.Core
     public static class SpecialEffects
     {
         // Read the stable Board for the entire chain; callers apply the completed plan afterwards.
+        // `goalPreference` is the goal outstanding when the move starts. A Propeller flies to a tile of that colour
+        // while the chain has not already planned enough of them; otherwise every candidate stays eligible.
         public static SpecialEffectPlan Plan(Board board, IReadOnlyList<SpecialActivation> initialActivations,
-            Random targetingRandom = null)
+            Random targetingRandom = null, TargetPreference? goalPreference = null)
         {
             if (board == null)
             {
@@ -17,6 +19,14 @@ namespace Match3.Core
             if (initialActivations == null)
             {
                 throw new ArgumentNullException(nameof(initialActivations));
+            }
+
+            // default(TargetPreference) skips its constructor; reject it before any Propeller can draw.
+            if (goalPreference.HasValue && (!TileRules.IsNormalMatchItem(goalPreference.Value.Color)
+                || goalPreference.Value.Remaining <= 0))
+            {
+                throw new ArgumentException("A goal preference needs a normal color and at least one remaining tile.",
+                    nameof(goalPreference));
             }
 
             var initial = new List<SpecialActivation>(initialActivations);
@@ -63,7 +73,7 @@ namespace Match3.Core
                     {
                         throw new ArgumentNullException(nameof(targetingRandom), "Propeller needs its own targeting stream.");
                     }
-                    remoteTarget = FindRemoteTarget(board, footprint, removals, scheduled, targetingRandom);
+                    remoteTarget = FindRemoteTarget(board, footprint, removals, scheduled, targetingRandom, goalPreference);
                     if (remoteTarget.HasValue)
                     {
                         var combined = new List<GridPosition>(footprint) { remoteTarget.Value };
@@ -202,7 +212,8 @@ namespace Match3.Core
         }
 
         private static GridPosition? FindRemoteTarget(Board board, IReadOnlyList<GridPosition> local,
-            HashSet<GridPosition> removals, HashSet<GridPosition> scheduled, Random random)
+            HashSet<GridPosition> removals, HashSet<GridPosition> scheduled, Random random,
+            TargetPreference? goalPreference)
         {
             var takeoffArea = new HashSet<GridPosition>(local);
             var candidates = new List<GridPosition>();
@@ -223,7 +234,49 @@ namespace Match3.Core
                 }
             }
             // No draw when there is nowhere to fly: preserve the targeting stream's next value.
-            return candidates.Count == 0 ? (GridPosition?)null : candidates[random.Next(candidates.Count)];
+            if (candidates.Count == 0)
+            {
+                return null;
+            }
+
+            // The preference only narrows the pool; there is still exactly one draw, from the same stream.
+            List<GridPosition> pool = candidates;
+            if (goalPreference.HasValue && IsStillOutstanding(board, goalPreference.Value, local, removals))
+            {
+                TileType goalColor = goalPreference.Value.Color;
+                List<GridPosition> goalCells = candidates.FindAll(cell => board.GetTile(cell) == goalColor);
+                if (goalCells.Count > 0)
+                {
+                    pool = goalCells;
+                }
+            }
+
+            return pool[random.Next(pool.Count)];
+        }
+
+        // Counts goal tiles this chain already removes, including this Propeller's takeoff. The Board is unchanged
+        // while planning, so each planned cell still shows the colour it will report when cleared.
+        private static bool IsStillOutstanding(Board board, TargetPreference goal,
+            IReadOnlyList<GridPosition> local, HashSet<GridPosition> removals)
+        {
+            int planned = 0;
+            foreach (GridPosition cell in removals)
+            {
+                if (board.GetTile(cell) == goal.Color)
+                {
+                    planned++;
+                }
+            }
+
+            foreach (GridPosition cell in local)
+            {
+                if (!removals.Contains(cell) && board.GetTile(cell) == goal.Color)
+                {
+                    planned++;
+                }
+            }
+
+            return planned < goal.Remaining;
         }
 
         private static TileType? MostCommonColor(Board board)

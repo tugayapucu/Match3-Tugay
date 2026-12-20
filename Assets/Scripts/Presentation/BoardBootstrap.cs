@@ -135,7 +135,8 @@ namespace Match3.Presentation
             var newRefillRandom = new System.Random(definition.Seed);
             var targetingRandom = new System.Random(unchecked(definition.Seed ^ 0x5EED1234));
             var resolution = new BoardResolutionRunner(
-                newBoard, boardView, palette, newRefillRandom, fallDuration, refillDuration, targetingRandom, soundEffects);
+                newBoard, boardView, palette, newRefillRandom, fallDuration, refillDuration, targetingRandom, soundEffects,
+                newProgress);
 
             // Cycle enabled input so OnEnable re-arms the same-update UI-tap guard for the new session.
             inputController.enabled = false;

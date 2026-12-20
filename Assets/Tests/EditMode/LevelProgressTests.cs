@@ -159,6 +159,33 @@ namespace Match3.Core.Tests
         }
 
         [Test]
+        public void OutstandingGoal_WhilePlaying_IsTheGoalColourAndTheTilesStillNeeded()
+        {
+            var progress = new LevelProgress(10, TileType.Red, 5, 100);
+            Assert.That(progress.OutstandingGoal?.Color, Is.EqualTo(TileType.Red));
+            Assert.That(progress.OutstandingGoal?.Remaining, Is.EqualTo(5));
+
+            progress.ApplyValidMove(Result(TileType.Red, TileType.Red, TileType.Green));
+
+            Assert.That(progress.Status, Is.EqualTo(LevelStatus.Playing));
+            Assert.That(progress.OutstandingGoal?.Remaining, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void OutstandingGoal_AfterWonOrLost_IsNull()
+        {
+            var won = new LevelProgress(10, TileType.Red, 3, 100);
+            won.ApplyValidMove(Result(TileType.Red, TileType.Red, TileType.Red, TileType.Red));
+            var lost = new LevelProgress(1, TileType.Red, 25, 100);
+            lost.ApplyValidMove(Result(TileType.Red, TileType.Red, TileType.Red));
+
+            Assert.That(won.Status, Is.EqualTo(LevelStatus.Won));
+            Assert.That(won.OutstandingGoal, Is.Null);
+            Assert.That(lost.Status, Is.EqualTo(LevelStatus.Lost));
+            Assert.That(lost.OutstandingGoal, Is.Null);
+        }
+
+        [Test]
         public void ApplyValidMove_AfterWon_ThrowsAndChangesNothing()
         {
             var progress = new LevelProgress(10, TileType.Red, 3, 100);

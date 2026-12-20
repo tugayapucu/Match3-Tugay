@@ -18,12 +18,15 @@ namespace Match3.Presentation
         private readonly float fallDuration;
         private readonly float refillDuration;
         private readonly GameSoundEffects soundEffects;
+        private readonly LevelProgress levelProgress;
 
         // `random` is owned by the caller, so every refill in the game continues one reproducible sequence.
         // The palette itself is validated by Core (generation at startup and Refill on use).
+        // `levelProgress` is the session's rules object; Core reads its outstanding goal for Propeller targeting.
         public BoardResolutionRunner(
             Board board, BoardView boardView, IReadOnlyList<TileType> palette, Random random,
-            float fallDuration, float refillDuration, Random targetingRandom, GameSoundEffects soundEffects = null)
+            float fallDuration, float refillDuration, Random targetingRandom, GameSoundEffects soundEffects = null,
+            LevelProgress levelProgress = null)
         {
             if (board == null)
             {
@@ -73,6 +76,7 @@ namespace Match3.Presentation
             this.fallDuration = fallDuration;
             this.refillDuration = refillDuration;
             this.soundEffects = soundEffects;
+            this.levelProgress = levelProgress;
         }
 
         // Runs until MatchFinder finds nothing. The caller keeps input locked for the whole time.
@@ -125,8 +129,10 @@ namespace Match3.Presentation
                 bool removedByEffects = false;
                 if (firstScan && move != null && move.InitialActivations.Count > 0)
                 {
-                    // Plan the complete chain on the stable Board before removing anything.
-                    var plan = SpecialEffects.Plan(board, move.InitialActivations, targetingRandom);
+                    // Plan the complete chain on the stable Board before removing anything. The goal is read before
+                    // this move is scored, so it is the one outstanding when the move started.
+                    var plan = SpecialEffects.Plan(board, move.InitialActivations, targetingRandom,
+                        levelProgress?.OutstandingGoal);
                     // Show the supplied chain, effect by effect, while its views still exist; input remains locked.
                     yield return boardView.AnimateSpecialEffects(plan,
                         soundEffects == null ? null : soundEffects.RequestSpecial);

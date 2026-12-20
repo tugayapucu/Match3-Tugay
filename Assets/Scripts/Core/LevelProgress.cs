@@ -47,6 +47,12 @@ namespace Match3.Core
         public int GoalProgress { get; private set; }
         public LevelStatus Status { get; private set; }
 
+        // What a Propeller should favour during the next move: the goal colour and how many are still needed.
+        // Null once the level has ended; while Playing the goal is always incomplete (reaching it wins).
+        public TargetPreference? OutstandingGoal => Status == LevelStatus.Playing
+            ? new TargetPreference(GoalTileType, GoalTarget - GoalProgress)
+            : (TargetPreference?)null;
+
         // Called once per valid player move, after its whole resolution (all cascades) has finished.
         public void ApplyValidMove(ResolutionResult result)
         {
