@@ -1795,6 +1795,23 @@ with separate approval: the push, then Release D `0.1.1 (5)`, then
 Internal and S23 validation, then store listing updates before Closed
 promotion. Detailed audio listening and the physical-device checks are
 pending in 18.5; device memory and performance measurement is in Phase 19.
+
+**Update (2026-12-20):** Release D `0.1.1 (5)` (the Revision 2 AAB with the
+Fredoka licence packaged) is pushed (`5944bee`) and uploaded to Internal
+testing. It stays an immutable Internal release and is not promoted to
+Closed. After physical S23 testing, the human reopened the freeze for
+Phase 18.6 — Game Feel & Player Experience. The scope is limited to four
+improvements:
+- objective-aware Wisp/Turbine targeting;
+- special-item visual effects;
+- a Victory Celebration;
+- background music.
+
+The proposed next release is `0.2.0 (6)`. Step 18.6.1, objective-aware
+targeting, is committed as `eb74fc5`. It was technically approved after
+Codex's independent review, and the twenty-level catalog stays unchanged.
+The projected full regression is 874 EditMode and 541 PlayMode passes. The
+official baseline stays 1,398 until the next full run.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 

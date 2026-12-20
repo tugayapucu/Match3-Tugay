@@ -2549,6 +2549,132 @@ needs separate human approval.
 6. Phase 19: real device memory and performance, including the estimated
    4.98 MiB of new textures.
 
+## 18.6 — Game Feel & Player Experience (opened 2026-12-20)
+
+**Decision.** Release D `0.1.1 (5)` (`5944bee`, the Revision 2 AAB) is
+uploaded to Internal testing. It stays an immutable historical release and
+is not promoted to Closed. Physical S23 testing showed that the
+special-item sounds work well. It also showed four gaps:
+- special-item activation lacks distinctive visuals;
+- winning feels flat;
+- the Wisp/Turbine ignores the objective;
+- there is no music.
+
+The human therefore reopened the feature freeze for exactly four
+improvements, in this order:
+1. objective-aware targeting;
+2. special-item visual effects;
+3. a Victory Celebration;
+4. background music.
+
+The proposed next release is `0.2.0 (6)`, subject to Play Console
+verification; the version fields are unchanged. The official 1,398-pass
+baseline and the Restart recurrence trigger against `ba282de` remain in
+force.
+
+### 18.6 Step 1 — Objective-aware Wisp/Turbine targeting (2026-12-20)
+
+Claude implemented this step. Codex reviewed it independently and found no
+blocking defects ("APPROVED WITH RECOMMENDATIONS"), and the human accepted
+it. Commit: `eb74fc5`.
+
+**Rule.** While the level goal is outstanding, a Propeller's remote flight
+draws only among candidates of the goal colour. Two cases fall back to the
+existing pool unchanged:
+- the chain already plans enough goal tiles (earlier effects plus this
+  Propeller's takeoff, each tile counted once);
+- no goal-colour candidate exists.
+
+The following are unchanged:
+- candidate eligibility, including unscheduled specials;
+- Y-then-X ordering;
+- sequential chain behaviour;
+- the separate targeting stream, with one bounded draw per flight (none
+  when there is no candidate).
+
+**Implementation.**
+- `TargetPreference` (new Core value): the goal colour and the tiles still
+  needed.
+- `LevelProgress.OutstandingGoal`: set while Playing, null once the level
+  ends.
+- `BoardResolutionRunner` reads it fresh when it plans each move.
+- `SpecialEffects.Plan` takes it as an optional argument. Existing callers
+  behave as before, and an invalid `default` preference is rejected before
+  any draw.
+- `BoardBootstrap` passes the session's `LevelProgress`. Restart creates a
+  new one.
+- Cascades never choose targets, so no intermediate goal state is needed.
+
+**Codex review.** Codex raised two concerns about the original design:
+- the objective colour alone was not enough, so the remaining count and
+  unique planned removals were needed;
+- the simulator lacked the remaining-goal context and played past the end
+  of each session.
+
+The implementation already covered the first. The simulator was then
+corrected as described below.
+
+**Tests.**
+- **EditMode:** 543 of 543 in the Core assembly plus
+  `BoardResolutionRunnerTests`. 16 new cases, none removed, no existing
+  Core expectation changed.
+- **PlayMode:** 263 of 263 in BoardBootstrap, BoardBootstrapSession,
+  CatalogLevelSession, BoardViewResolution and SceneTouchInput, on the
+  third run. One new production-path case.
+- **Earlier runs, both kept as evidence:**
+  - Run 1: `RestartLevel_ReplaysPropellerTargetsAndRefillAcrossTwoPlayerMoves`
+    computed its own expected target with the old rule. Its oracle now
+    applies the new rule, with two added checks.
+  - Run 2: the new trajectory leaves a dead board after the first move.
+    Recovery re-renders as the move unlocks, so the view check now runs one
+    frame later, after the replaced views' deferred `Destroy`. All
+    behavioural assertions stay before the wait.
+- **Restart WatchList:** passed in every run. There were no Input System,
+  runner or FMOD entries.
+- **Projected full regression:** 874 EditMode and 541 PlayMode passes, plus
+  the three expected skips.
+
+**Balance (simulated models, not measured players).** Each
+configuration ran 2,000 plays per level per model, with the same 20
+levels, three models and bot seeds 1000–2999:
+- **A:** the accepted Phase 18.5 results.
+- **B:** a corrected control with Release D targeting. Sessions end at Won
+  or Lost, recovery runs only while Playing, and both the look-ahead and the
+  resolution use the same objective context.
+- **C:** the same corrected simulator with objective-aware targeting.
+
+Results:
+- **A against B:** identical on every reported metric. The correction
+  changes only the dead-board recovery diagnostic, now counted in-session:
+  B 409, C 394.
+- **B against C:** expected campaign attempts are Expert 20.04 → 20.02,
+  Casual 23.16 → 22.80 and Novice 32.71 → 31.48.
+- **Largest level gains:** L19 (Casual +5.0, Novice +6.6), L3 Novice
+  +4.7 and L13 Novice +4.0.
+- **Small anomaly:** L20 Expert goes from 100% to 98.9%.
+- **Hardest levels:** under the Casual and Novice models, L17 (75.5%,
+  46.5%) and L20 (73.0%, 30.7%) are the two hardest. L19 is easier after
+  this change (80.9%, 56.5%).
+- **Catalog:** unchanged, by agreement of Claude, Codex and the human.
+
+**Deferred coverage (non-blocking, Codex P2).** A two-move integration
+case would make cross-move freshness explicit:
+- the first move leaves one goal tile outstanding;
+- the second Wisp's takeoff completes the goal, so its remote target must
+  fall back.
+
+The production code already behaves correctly.
+
+**Evidence.** The ignored `Builds/Validation/Phase18_6/step1_targeting/`
+holds:
+- all five test XML files and their log slices;
+- `Implementation.diff` and copies of the two new files;
+- the preflight and both postflight readbacks (`Postflight-final.json`
+  follows the follow-up run);
+- the original and corrected simulators, their diffs and results;
+- the initial, follow-up and final manifests. `SHA256SUMS.txt` lists 55
+  files, all verified.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
