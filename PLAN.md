@@ -1822,6 +1822,19 @@ afterglow is a recorded deviation from its duration target. The textures add
 unmeasured until Phase 19. The projected full regression is now 890 EditMode
 and 547 PlayMode passes. Next is Step 18.6.3, the Victory Celebration, whose
 architecture goes to review before implementation.
+
+**Update (2026-12-21, later):** The Victory Celebration architecture was
+reviewed and split into checkpoints. Two of them are committed, each approved
+after Codex's independent review:
+- **18.6.3a, Core** (`628a377`, `6335bf6`): deterministic conversion of
+  remaining moves into Beams, and the bonus added once after a win;
+- **18.6.3b, resolution and Skip** (`82c8323`, `a5db15d`): at most two
+  activation passes under one 24-round budget, a Skip that reaches the same
+  result, and cleanup after interruptions.
+
+Simulated winning boards needed at most 12 rounds, and special-heavy stress
+boards at most 15. The projected full regression is now 919 EditMode and 558
+PlayMode passes. Next is 18.6.3c, flow integration.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 

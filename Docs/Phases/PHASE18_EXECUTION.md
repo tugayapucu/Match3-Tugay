@@ -2837,6 +2837,243 @@ observations are non-blocking:
 measurement on a device, belong to Phase 19 and the release validation of
 `0.2.0 (6)`.
 
+### 18.6 Step 3 — Victory Celebration: architecture (2026-12-21)
+
+After a win, a short GALACTIC BONUS celebration turns the remaining moves
+into Beams, fires them together with the specials already on the board, and
+then shows the existing outcome with the final score. Codex reviewed the
+proposed architecture ("DESIGN CHANGES REQUIRED") with two P1 corrections:
+- **Termination:** a limit on activation passes alone does not bound the
+  cascade loop, so a deterministic logical budget is needed, shared by
+  watched and skipped runs.
+- **Interrupted refill views:** a refill view exists before it is
+  registered, so an interruption could leave it behind. It needs an explicit
+  owner.
+
+Both corrections were adopted. The human approved the product rules:
+- one Beam per remaining move, with a seeded random orientation;
+- at most twelve conversions;
+- 100 flat points per unconverted move;
+- existing specials take part;
+- at most two activation passes;
+- a celebration with zero moves only if specials remain, otherwise the
+  outcome appears at once;
+- the moves counter keeps its real value;
+- an explicit Skip, with Android Back also skipping;
+- a six-second presentation timeout, then fast-forward;
+- the victory sound plays at the reveal;
+- progression is saved immediately on the win;
+- the outcome card shows the final score only.
+
+The work is split into checkpoints, each reviewed separately:
+- **3a:** Core;
+- **3b:** resolution and Skip;
+- **3c:** flow integration;
+- **3d:** banner and Skip UI;
+- **3e:** integrated validation.
+
+### 18.6 Step 3a — Victory Celebration Core (2026-12-21)
+
+Claude implemented this checkpoint. Codex approved it ("APPROVED WITH
+RECOMMENDATIONS"), and the human accepted it. Commits: `628a377` (conversion
+planning) and `6335bf6` (bonus accounting).
+
+- **`VictoryCelebration.PlanConversions`:**
+  - Lists the normal-colour cells in Y-then-X order.
+  - For each conversion it draws, from the supplied celebration stream, a
+    cell without replacement (a partial Fisher–Yates shuffle), then a
+    horizontal or vertical orientation. That is exactly two draws per
+    conversion, and none when nothing converts.
+  - At most twelve moves convert. Moves beyond the cap, or beyond the
+    eligible cells, are reported as unconverted.
+  - The Board is only read.
+- **`LevelProgress.ApplyCelebration`:**
+  - Adds the bonus once, after a win: celebration clears at the configured
+    points per tile, plus `PointsPerUnconvertedMove` (100) for each
+    unconverted move.
+  - Rejects a null result, negative unconverted moves, more unconverted
+    moves than remain, a level that is not Won, and a second application
+    (including after a zero bonus).
+  - Computes the bonus and the score with overflow checks before writing
+    anything.
+  - Never changes moves, goal progress or status. `CelebrationBonus` keeps
+    the winning score recoverable.
+- **Tests:**
+  - The first focused EditMode run passed 61 of 61. The first report gave
+    the breakdown wrongly as 44 and 17; it was **45 `LevelProgressTests`**
+    (35 existing + 10 new) and **16 `VictoryCelebrationTests`**.
+  - After review, Codex's recommended **multiplication-overflow** case was
+    added: three clears at `int.MaxValue / 2` overflow inside the
+    multiplication, and every value is left unchanged.
+  - The existing overflow case was renamed `…FinalScoreOverflow…`, with
+    unchanged assertions.
+  - `LevelProgressTests` then passed 46 of 46, for 27 new EditMode cases.
+- **Evidence:** `Builds/Validation/Phase18_6/step3a_core/` (8 files; manifest
+  SHA-256 `777aa4e38a943cdb7b8786f37c0260a9e62a7292a6ec539eae0866a6f0e1f11f`).
+  The correction and the added test are in `followup/` (manifest SHA-256
+  `c753b493ccd6cb0cdbdf7f109a2dfbdfbdce720a15e94f94962a4f69632f7afe`).
+- **Session notes:**
+  - The first test attempt didn't start because the Editor was in Play Mode,
+    started outside this session. The owner stopped it.
+  - `origin/main` was updated to `0a62a2a` by a push at 17:28:50 on
+    2026-12-21 that this session did not perform. The reflog doesn't show who
+    initiated it. It contained only accepted commits, and the remote history
+    was left as it is.
+
+### 18.6 Step 3b — Celebration resolution and Skip (2026-12-21)
+
+Claude implemented this checkpoint. Codex approved it after one correction
+round ("APPROVED"), and the human accepted it. Commits: `82c8323` (Core
+rules) and `a5db15d` (Presentation).
+
+**Design.**
+- **Core rules (`VictoryCelebration`):**
+  - `MaxActivationPasses = 2`: every special on the board after the
+    conversions, then one sweep for specials the celebration's own cascades
+    created. Anything left stays on the board.
+  - `MaxResolutionRounds = 24`.
+  - `SpecialActivations`: every special on the board, in Y-then-X order,
+    without a target colour.
+- **`BoardResolutionRunner.StartCelebration`:**
+  - Applies the conversions to the Board first; the replaced colours are
+    never clears.
+  - Fires the specials through the same loop as a player move. The loop now
+    takes the specials to fire, optional swap cells and an optional budget,
+    and a player move passes exactly what it did before, with no budget.
+  - The view shows conversions one at a time, 0.06 s apart.
+- **Round budget:**
+  - One budget covers both passes. A round is one completed refill, counted
+    from Board operations, never from frames.
+  - It is checked only before a pass or cascade round starts, after the match
+    scan, which draws nothing.
+  - When it runs out, the run stops between rounds on a full Board. Every
+    clear already earned is kept, no further random draws happen, no new
+    pass starts, and completion is reported once.
+- **`CelebrationRun`** is stepped by its owner (`Tick`):
+  - **Skip** stops every effect at once. The first `Tick` afterwards
+    completes the same Core steps, in the same order with the same random
+    draws, without views or sound, and redraws the board once.
+  - **Cancel and failures** dispose the unfinished steps, so their cleanup
+    runs, then redraw the board and clear the skip flag. They report
+    `Cancelled` or `Failed`, and the exception is kept.
+  - **A result is published only on `Completed`.**
+  - **A board redrawn by a new session** is detected, and the run stops
+    without touching the new views.
+- **`BoardView`:**
+  - Owns objects it created but has not registered yet: refill views from
+    creation until registration, and the Wisp copy used without pooled
+    visuals. Interrupted or failed creations are destroyed. Render destroys
+    anything still pending, without deleting other children or pooled
+    effects.
+  - A view whose initialization fails is destroyed at once.
+  - `SpecialEffectFeedback` and `ClearAnimation` end at their next step when
+    skipped.
+
+**Measurement of the round budget.**
+- **Method:** a copy of the accepted 18.6.1 simulator, compiled against the
+  working-tree Core code. It reproduced the seed-93 cross-check and mirrors
+  the celebration with no budget.
+- **Campaign:** 20 levels × 3 models × 200 plays gave **10,235 wins**:
+  - rounds: mean 3.39, p50 3, p99 8, p99.9 11, **maximum 12**;
+  - each pass needed at most 9 rounds;
+  - 1,053 wins left specials after two passes, and none left matches;
+  - 39% of wins reached the twelve-conversion cap, and the mean was 9.4 moves
+    left.
+- **Stress:** 8, 16, 32 or 64 random specials with 0, 12 or 30 moves left
+  gave **24,000 boards**: mean 3.81, p99 9, p99.9 11, **maximum 15**.
+- **Decision:** 24 stays as the final limit, twice the campaign maximum and
+  1.6 times the stress maximum. It exists to guarantee termination and is
+  not expected to change results. A finite simulation cannot prove that
+  exhaustion never happens; exhaustion is handled safely.
+- **Not yet chosen:** the production seed for the celebration stream belongs
+  to 3c. The simulator used a stand-in salt.
+
+**Codex review and resolutions.**
+- **First review:** design approved, with two P2 findings in failure
+  recovery and one P3 on test strength.
+  - **P2: a failed final redraw after Skip left a scoring result published.**
+    `Cleared` is now published only on successful completion, and
+    `BoardView.EndSkip` clears the skip flag even when `Render` fails early.
+  - **P2: a new special view whose initialization failed was owned by
+    nobody.** It is now destroyed at once. Refill now records each view
+    before initializing it, so its own cleanup destroys it.
+  - **P3:** the tests now assert completion on the first `Tick` after Skip.
+    The Skip test is described accurately: a sampled sweep (with a stride)
+    that is asserted to cover conversion, Wisp flight, clearing, falling,
+    refill and the second pass.
+- **Follow-up review:** "APPROVED", with no remaining blocking issues.
+
+**Tests.** Focused runs only. All runs are kept as evidence.
+- **EditMode** (`VictoryCelebrationTests`, `BoardResolutionRunnerTests`,
+  `BoardViewTests`): 62 of 62.
+- **PlayMode run 1:** 403 cases across the new class, BoardViewResolution,
+  BoardViewSwap, SpecialEffectVisuals, BoardInputController, BoardBootstrap,
+  BoardBootstrapSession, GameFlowNavigationAdversarial, FrameRateTiming and
+  SceneTouchInput. Result: 398 passed, 2 failed and 3 expected timing skips.
+  Both failures were mistakes in the new test class's own logic:
+  - one expected the injected fault on the very next `Tick`, but the run was
+    still inside the gap between conversions;
+  - one pressed Skip after that iteration's run had already completed.
+
+  No production code changed between runs.
+- **Run 2,** the new class only: 9 of 9.
+- **After the review fixes,** two new fault-injection cases were added:
+  - a final redraw that fails after Skip;
+  - a view whose initialization fails during a conversion or a refill. This
+    checks the failing call directly and a whole run. Recovery leaves exactly
+    64 views and 64 colliders, with nothing pending or orphaned.
+
+  The follow-up run (CelebrationResolution 11, BoardViewResolution 56,
+  BoardInputController 119, SceneTouchInput 80) passed 266 of 266.
+- **What the tests cover:**
+  - watched, skipped and budget-limited runs (budgets 0, 1, first pass − 1,
+    first pass, first pass + 1 and the full need) all match a Core-only
+    reference of the rules, including the next draw of both random streams;
+  - conversions alone clear nothing;
+  - a first pass that uses the whole budget starts no second pass;
+  - the Board is never left partly refilled;
+  - completion happens once;
+  - cancelling during a refill, or refill interrupted after spawning,
+    recovers exactly;
+  - a replaced board is left untouched;
+  - no sound is requested after Skip;
+  - normal moves animate again afterwards.
+- **Restart WatchList:** all four cases passed in every run; the `ba282de`
+  trigger did not fire. There were no Input System, test-runner or FMOD
+  entries. Afterwards SampleScene was clean and Editor preferences were
+  unchanged.
+- **Projected full regression:** **919 EditMode** and **558 PlayMode**
+  passes, plus the three expected skips. The official baseline stays 1,398
+  passes until the next full run.
+
+**Evidence.** `Builds/Validation/Phase18_6/step3b_resolution/` (ignored):
+- **Round 1:** 22 files, manifest SHA-256
+  `095f4dd457573f870b78a2b919c6b3919c1810bb37aaf30ca1418f5372fcd24a`.
+  It includes the failed run, the simulator source, compressed results and
+  `analysis.txt`.
+- **`followup/`:** 11 files, manifest SHA-256
+  `4d1b770f52c6a2e11be6af026588bc06ec8dcd4829c4a1e501bd72e5b2713532`.
+
+**Requirements carried into 3c.**
+- **The owner loop** runs `while (run.Tick()) yield return null;` and then
+  reads `State`:
+  - **`Completed`:** apply `ApplyCelebration(run.Cleared,
+    plan.UnconvertedMoves)` and reveal the outcome. This is the **only**
+    state that earns a bonus.
+  - **`Failed` or `Cancelled`:** reveal the outcome with the **original
+    winning score**, even if the board drawing is incomplete after a failed
+    redraw, and log the failure.
+- **Lifecycle:** cancel the run in the owner's `OnDisable` and before
+  `StartLevel`, and include a running celebration in `IsBusy`.
+- **Audio:** stop the sound already playing on Skip (today Skip only stops
+  new requests), and play the victory sound at the reveal.
+- **Skip triggers:** the six-second timeout calls `Skip`, and Android Back
+  skips. No hard six-second guarantee is claimed before measuring on a
+  device.
+- **Seed:** choose the production seed for the celebration stream.
+- **Timing note:** in a watched run, a parent step continues in the same
+  frame its nested animation ends. That affects timing only, never results.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
