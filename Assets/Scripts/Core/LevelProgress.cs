@@ -6,6 +6,10 @@ namespace Match3.Core
     // Pure C#: it only receives facts about finished moves, so it is fully testable without Unity.
     public sealed class LevelProgress
     {
+        // Victory Celebration: flat points for each remaining move that could not become a special
+        // (beyond the conversion cap, or no eligible cell). Celebration clears use pointsPerClearedTile.
+        public const int PointsPerUnconvertedMove = 100;
+
         private readonly int pointsPerClearedTile;
 
         public LevelProgress(int startingMoveCount, TileType goalTileType, int goalTarget, int pointsPerClearedTile)
@@ -47,6 +51,11 @@ namespace Match3.Core
         public int GoalProgress { get; private set; }
         public LevelStatus Status { get; private set; }
 
+        // The part of Score added by the Victory Celebration; Score - CelebrationBonus is the winning score.
+        public int CelebrationBonus { get; private set; }
+        // True once the celebration bonus has been applied, even a zero bonus; it can be applied only once.
+        public bool IsCelebrationApplied { get; private set; }
+
         // What a Propeller should favour during the next move: the goal colour and how many are still needed.
         // Null once the level has ended; while Playing the goal is always incomplete (reaching it wins).
         public TargetPreference? OutstandingGoal => Status == LevelStatus.Playing
@@ -87,6 +96,50 @@ namespace Match3.Core
             {
                 Status = LevelStatus.Lost;
             }
+        }
+
+        // Called at most once, after a win: adds the Victory Celebration bonus to Score. `celebrationResult` holds the
+        // normal tiles the celebration cleared; `unconvertedMoves` are remaining moves that did not become specials.
+        // Moves, goal progress and status describe the finished level and never change here.
+        public void ApplyCelebration(ResolutionResult celebrationResult, int unconvertedMoves)
+        {
+            // Check everything first, so a rejected call changes nothing.
+            if (celebrationResult == null)
+            {
+                throw new ArgumentNullException(nameof(celebrationResult));
+            }
+
+            if (unconvertedMoves < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(unconvertedMoves), unconvertedMoves, "Unconverted moves cannot be negative.");
+            }
+
+            if (Status != LevelStatus.Won)
+            {
+                throw new InvalidOperationException($"Only a won level can be celebrated; the level is {Status}.");
+            }
+
+            if (IsCelebrationApplied)
+            {
+                throw new InvalidOperationException("The celebration bonus has already been applied.");
+            }
+
+            // Only moves the player actually had left can earn the flat bonus.
+            if (unconvertedMoves > MovesRemaining)
+            {
+                throw new ArgumentOutOfRangeException(nameof(unconvertedMoves), unconvertedMoves,
+                    "Unconverted moves cannot exceed the moves remaining.");
+            }
+
+            // Compute first, assign after: an overflow leaves every value, including the applied flag, unchanged.
+            int bonus = checked(celebrationResult.ClearedCount * pointsPerClearedTile
+                + unconvertedMoves * PointsPerUnconvertedMove);
+            int newScore = checked(Score + bonus);
+
+            Score = newScore;
+            CelebrationBonus = bonus;
+            IsCelebrationApplied = true;
         }
     }
 }

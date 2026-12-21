@@ -265,6 +265,157 @@ namespace Match3.Core.Tests
             Assert.That(exception.ParamName, Is.EqualTo("goalTileType"));
         }
 
+        [Test]
+        public void ApplyCelebration_ScoresClearsAtTheConfiguredValue_PlusTheFlatBonus()
+        {
+            var progress = Won(movesAtStart: 5, pointsPerClearedTile: 40);
+            Assert.That(progress.CelebrationBonus, Is.Zero);
+            Assert.That(progress.IsCelebrationApplied, Is.False);
+
+            progress.ApplyCelebration(Result(TileType.Red, TileType.Green, TileType.Blue), 2);
+
+            // 3 clears x 40 + 2 unconverted moves x 100, on top of the winning score of 40.
+            Assert.That(progress.CelebrationBonus, Is.EqualTo(320));
+            Assert.That(progress.Score, Is.EqualTo(360));
+            Assert.That(progress.Score - progress.CelebrationBonus, Is.EqualTo(40), "The winning score stays recoverable.");
+            Assert.That(progress.IsCelebrationApplied, Is.True);
+            AssertUnchanged(progress, 4, 360, 1, LevelStatus.Won);
+            Assert.That(progress.OutstandingGoal, Is.Null);
+        }
+
+        [Test]
+        public void ApplyCelebration_ZeroBonus_CountsAsApplied_AndCannotBeRepeated()
+        {
+            var progress = Won(movesAtStart: 3, pointsPerClearedTile: 100);
+
+            progress.ApplyCelebration(Result(), 0);
+
+            Assert.That(progress.IsCelebrationApplied, Is.True);
+            Assert.That(progress.CelebrationBonus, Is.Zero);
+            Assert.Throws<InvalidOperationException>(() => progress.ApplyCelebration(Result(TileType.Red), 1));
+            AssertUnchanged(progress, 2, 100, 1, LevelStatus.Won);
+            Assert.That(progress.CelebrationBonus, Is.Zero);
+        }
+
+        [Test]
+        public void ApplyCelebration_Twice_ThrowsAndChangesNothing()
+        {
+            var progress = Won(movesAtStart: 3, pointsPerClearedTile: 100);
+            progress.ApplyCelebration(Result(TileType.Red), 1);
+
+            Assert.Throws<InvalidOperationException>(() => progress.ApplyCelebration(Result(TileType.Red), 1));
+
+            AssertUnchanged(progress, 2, 300, 1, LevelStatus.Won);
+            Assert.That(progress.CelebrationBonus, Is.EqualTo(200));
+        }
+
+        [Test]
+        public void ApplyCelebration_WhilePlaying_ThrowsAndChangesNothing()
+        {
+            var progress = new LevelProgress(5, TileType.Red, 3, 100);
+
+            Assert.Throws<InvalidOperationException>(() => progress.ApplyCelebration(Result(TileType.Red), 0));
+
+            AssertUnchanged(progress, 5, 0, 0, LevelStatus.Playing);
+            Assert.That(progress.IsCelebrationApplied, Is.False);
+        }
+
+        [Test]
+        public void ApplyCelebration_AfterLost_ThrowsAndChangesNothing()
+        {
+            var progress = new LevelProgress(1, TileType.Red, 3, 100);
+            progress.ApplyValidMove(Result(TileType.Green));
+
+            Assert.Throws<InvalidOperationException>(() => progress.ApplyCelebration(Result(TileType.Red), 0));
+
+            AssertUnchanged(progress, 0, 100, 0, LevelStatus.Lost);
+            Assert.That(progress.IsCelebrationApplied, Is.False);
+        }
+
+        [Test]
+        public void ApplyCelebration_NullResult_ThrowsAndChangesNothing()
+        {
+            var progress = Won(movesAtStart: 3, pointsPerClearedTile: 100);
+
+            var exception = Assert.Throws<ArgumentNullException>(() => progress.ApplyCelebration(null, 0));
+
+            Assert.That(exception.ParamName, Is.EqualTo("celebrationResult"));
+            AssertNotApplied(progress, moves: 2, score: 100);
+        }
+
+        [Test]
+        public void ApplyCelebration_NegativeUnconvertedMoves_ThrowsAndChangesNothing()
+        {
+            var progress = Won(movesAtStart: 3, pointsPerClearedTile: 100);
+
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(() => progress.ApplyCelebration(Result(), -1));
+
+            Assert.That(exception.ParamName, Is.EqualTo("unconvertedMoves"));
+            AssertNotApplied(progress, moves: 2, score: 100);
+        }
+
+        [Test]
+        public void ApplyCelebration_MoreUnconvertedMovesThanRemaining_ThrowsAndChangesNothing()
+        {
+            var progress = Won(movesAtStart: 3, pointsPerClearedTile: 100);
+
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(() => progress.ApplyCelebration(Result(), 3));
+
+            Assert.That(exception.ParamName, Is.EqualTo("unconvertedMoves"));
+            AssertNotApplied(progress, moves: 2, score: 100);
+            progress.ApplyCelebration(Result(), 2);
+            Assert.That(progress.Score, Is.EqualTo(300), "All remaining moves may still earn the flat bonus.");
+        }
+
+        [Test]
+        public void ApplyCelebration_FinalScoreOverflow_ThrowsAndChangesNothing()
+        {
+            // The bonus itself fits (2 x (int.MaxValue / 2)); adding it to the winning score overflows.
+            var progress = Won(movesAtStart: 3, pointsPerClearedTile: int.MaxValue / 2);
+
+            Assert.Throws<OverflowException>(() => progress.ApplyCelebration(Result(TileType.Red, TileType.Red), 0));
+
+            AssertNotApplied(progress, moves: 2, score: int.MaxValue / 2);
+        }
+
+        [Test]
+        public void ApplyCelebration_ClearMultiplicationOverflow_ThrowsAndChangesNothing()
+        {
+            // 3 x (int.MaxValue / 2) overflows in the multiplication itself, before it reaches the final score.
+            var progress = Won(movesAtStart: 3, pointsPerClearedTile: int.MaxValue / 2);
+
+            Assert.Throws<OverflowException>(
+                () => progress.ApplyCelebration(Result(TileType.Red, TileType.Green, TileType.Blue), 0));
+
+            AssertNotApplied(progress, moves: 2, score: int.MaxValue / 2);
+        }
+
+        [Test]
+        public void ApplyCelebration_FlatBonusOverflow_ThrowsAndChangesNothing()
+        {
+            var progress = Won(movesAtStart: int.MaxValue, pointsPerClearedTile: 0);
+
+            Assert.Throws<OverflowException>(() => progress.ApplyCelebration(Result(), int.MaxValue - 1));
+
+            AssertNotApplied(progress, moves: int.MaxValue - 1, score: 0);
+        }
+
+        // A level won on its first move by clearing its single Red goal tile.
+        private static LevelProgress Won(int movesAtStart, int pointsPerClearedTile)
+        {
+            var progress = new LevelProgress(movesAtStart, TileType.Red, 1, pointsPerClearedTile);
+            progress.ApplyValidMove(Result(TileType.Red));
+            Assert.That(progress.Status, Is.EqualTo(LevelStatus.Won));
+            return progress;
+        }
+
+        private static void AssertNotApplied(LevelProgress progress, int moves, int score)
+        {
+            AssertUnchanged(progress, moves, score, 1, LevelStatus.Won);
+            Assert.That(progress.IsCelebrationApplied, Is.False);
+            Assert.That(progress.CelebrationBonus, Is.Zero);
+        }
+
         private static ResolutionResult Result(params TileType[] clearedTiles)
         {
             return new ResolutionResult(clearedTiles);
