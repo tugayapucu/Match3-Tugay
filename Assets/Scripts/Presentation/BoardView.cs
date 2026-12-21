@@ -26,6 +26,36 @@ namespace Match3.Presentation
         private readonly Dictionary<GridPosition, TileView> tileViews = new Dictionary<GridPosition, TileView>();
         // The size of the last rendered Board (0 x 0 before the first render), for effect bounds only.
         private Vector2Int renderedSize;
+        // Objects this view created but has not registered yet: refill views until they land, and a Wisp's temporary
+        // copy (when there are no pooled visuals) until it is destroyed. ClearViews destroys whatever is still here,
+        // so an interrupted animation never leaves an untracked tile or collider behind.
+        private readonly List<GameObject> pendingObjects = new List<GameObject>();
+        private Func<bool> skipQuery;
+
+        // Set only by a skipped Victory Celebration: running animations snap to their end, and the celebration starts no
+        // new view work. Render clears it, so it can never outlive the board it was set for.
+        public bool SkipAnimations { get; private set; }
+        // Counts Render calls, so a celebration can tell that its board has been replaced and must not touch the views.
+        public int RenderCount { get; private set; }
+        public int PendingObjectCount => pendingObjects.Count;
+
+        private Func<bool> SkipQuery => skipQuery ??= () => SkipAnimations;
+
+        // Skip: stop every visual effect now; running animations end at their next step.
+        internal void BeginSkip()
+        {
+            SkipAnimations = true;
+            if (effectVisuals != null)
+            {
+                effectVisuals.StopAll();
+            }
+        }
+
+        // Render normally clears the flag; this covers a run whose final redraw failed before reaching that point.
+        internal void EndSkip()
+        {
+            SkipAnimations = false;
+        }
 
         // Called when a level starts: checks the Inspector values a move reads only later, so a broken setup fails
         // here instead of after a move has locked input. Required sprites are the palette's colours (refill spawns
@@ -86,6 +116,8 @@ namespace Match3.Presentation
 
             // Remove the previous grid before creating its replacement; no effect of the old board may linger.
             ClearViews();
+            SkipAnimations = false;
+            RenderCount++;
             renderedSize = new Vector2Int(board.Width, board.Height);
             if (effectVisuals != null)
             {
@@ -220,7 +252,7 @@ namespace Match3.Presentation
             }
 
             return SpecialEffectFeedback.Animate(steps, specialActivationDuration, wispFlightDuration, onActivationStarted,
-                effectVisuals);
+                effectVisuals, SkipQuery, pendingObjects);
         }
 
         // The world-space box of the rendered board's cell centres, so effects can stay over the board.
@@ -268,7 +300,7 @@ namespace Match3.Presentation
                 views[index++] = GetTileView(position);
             }
 
-            return ClearAnimation.Animate(views, clearDuration);
+            return ClearAnimation.Animate(views, clearDuration, SkipQuery);
         }
 
         // Clear visuals: Core has already set these cells to Empty, so their views disappear immediately.
@@ -328,8 +360,18 @@ namespace Match3.Presentation
             foreach (TileSpawn creation in creations)
             {
                 var view = Instantiate(tilePrefab, root, false);
-                view.Initialize(creation.Position, creation.Type);
-                view.SetWorldPosition(GetWorldPosition(creation.Position));
+                try
+                {
+                    view.Initialize(creation.Position, creation.Type);
+                    view.SetWorldPosition(GetWorldPosition(creation.Position));
+                }
+                catch
+                {
+                    // Not registered yet, so nothing else owns it: destroy it before the failure propagates.
+                    DestroyView(view);
+                    throw;
+                }
+
                 tileViews.Add(creation.Position, view);
                 view.gameObject.SetActive(true);
             }
@@ -424,7 +466,7 @@ namespace Match3.Presentation
 
             // Forward each frame of the shared movement (rather than nesting a coroutine), so a zero
             // duration finishes in the same step and this reads as one flat sequence.
-            var movement = MoveTogether(views, starts, destinations, duration);
+            var movement = MoveTogether(views, starts, destinations, duration, SkipQuery);
             while (movement.MoveNext())
             {
                 yield return movement.Current;
@@ -459,39 +501,68 @@ namespace Match3.Presentation
             var views = new TileView[spawns.Count];
             var starts = new Vector3[spawns.Count];
             var destinations = new Vector3[spawns.Count];
-            for (int i = 0; i < spawns.Count; i++)
+            bool registered = false;
+            try
             {
-                TileSpawn spawn = spawns[i];
-                var view = Instantiate(tilePrefab, root, false);
-                view.Initialize(spawn.Position, spawn.Type);
-                // Presentation picks the start: the same distance above the target as the column's spawn count.
-                var start = new GridPosition(spawn.Position.X, spawn.Position.Y + spawnsPerColumn[spawn.Position.X]);
-                starts[i] = GetWorldPosition(start);
-                destinations[i] = GetWorldPosition(spawn.Position);
-                view.SetWorldPosition(starts[i]);
-                view.gameObject.SetActive(true);
-                views[i] = view;
-            }
+                for (int i = 0; i < spawns.Count; i++)
+                {
+                    TileSpawn spawn = spawns[i];
+                    var view = Instantiate(tilePrefab, root, false);
+                    // Owned from the moment it exists: pending until it lands and is registered below, and already in
+                    // `views`, so the finally block destroys it even if its initialization throws.
+                    pendingObjects.Add(view.gameObject);
+                    views[i] = view;
+                    view.Initialize(spawn.Position, spawn.Type);
+                    // Presentation picks the start: the same distance above the target as the column's spawn count.
+                    var start = new GridPosition(spawn.Position.X, spawn.Position.Y + spawnsPerColumn[spawn.Position.X]);
+                    starts[i] = GetWorldPosition(start);
+                    destinations[i] = GetWorldPosition(spawn.Position);
+                    view.SetWorldPosition(starts[i]);
+                    view.gameObject.SetActive(true);
+                }
 
-            var movement = MoveTogether(views, starts, destinations, duration);
-            while (movement.MoveNext())
-            {
-                yield return movement.Current;
-            }
+                var movement = MoveTogether(views, starts, destinations, duration, SkipQuery);
+                while (movement.MoveNext())
+                {
+                    yield return movement.Current;
+                }
 
-            // Register the new views only once they have landed, matching how falls update the lookup.
-            for (int i = 0; i < spawns.Count; i++)
+                // Register the new views only once they have landed, matching how falls update the lookup.
+                for (int i = 0; i < spawns.Count; i++)
+                {
+                    tileViews.Add(spawns[i].Position, views[i]);
+                }
+
+                registered = true;
+            }
+            finally
             {
-                tileViews.Add(spawns[i].Position, views[i]);
+                // Landed: ownership moves to the lookup. Interrupted before that (Dispose or an exception): these views
+                // will never be registered, so destroy them now. A view ClearViews already destroyed is skipped.
+                foreach (var view in views)
+                {
+                    if (view == null)
+                    {
+                        continue;
+                    }
+
+                    pendingObjects.Remove(view.gameObject);
+                    if (!registered)
+                    {
+                        DestroyView(view);
+                    }
+                }
             }
         }
 
         // Moves all views with the same eased progress (the swap curve), then snaps them exactly onto their destinations.
         // Every view finishes together, so a tile with farther to go simply moves faster.
-        private static IEnumerator MoveTogether(TileView[] views, Vector3[] starts, Vector3[] destinations, float duration)
+        // A skip ends the movement at its next step; the snap below still places every view exactly.
+        private static IEnumerator MoveTogether(TileView[] views, Vector3[] starts, Vector3[] destinations, float duration,
+            Func<bool> skipRequested)
         {
             float elapsed = 0f;
-            while (elapsed < duration)
+            while (elapsed < duration && !skipRequested())
             {
                 float progress = TileEasing.EaseInOut(elapsed / duration);
                 for (int i = 0; i < views.Length; i++)
@@ -562,6 +633,27 @@ namespace Match3.Presentation
 
             // Forget removed views; clearing the dictionary alone does not destroy GameObjects.
             tileViews.Clear();
+
+            // Objects an interrupted animation never registered (an abandoned iterator is never disposed).
+            foreach (var pending in pendingObjects)
+            {
+                if (pending == null)
+                {
+                    continue;
+                }
+
+                pending.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    Destroy(pending);
+                }
+                else
+                {
+                    DestroyImmediate(pending);
+                }
+            }
+
+            pendingObjects.Clear();
         }
 
         private static void DestroyView(TileView view)

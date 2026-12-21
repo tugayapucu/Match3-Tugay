@@ -8,7 +8,8 @@ namespace Match3.Presentation
     internal static class ClearAnimation
     {
         // BoardView validates the duration and resolves the views before calling this helper.
-        public static IEnumerator Animate(TileView[] views, float duration)
+        // `skipRequested` (a skipped Victory Celebration) ends the fade at its next step; the end state is still applied.
+        public static IEnumerator Animate(TileView[] views, float duration, System.Func<bool> skipRequested = null)
         {
             // Zero duration keeps the old behaviour: nothing animates and removal happens in the same step.
             if (views.Length == 0 || duration <= 0f)
@@ -28,7 +29,7 @@ namespace Match3.Presentation
             }
 
             float elapsed = 0f;
-            while (elapsed < duration)
+            while (elapsed < duration && (skipRequested == null || !skipRequested()))
             {
                 // Same easing language as movement; 1 = untouched, 0 = gone.
                 float remaining = 1f - TileEasing.EaseInOut(elapsed / duration);
