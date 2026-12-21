@@ -3932,6 +3932,7 @@ GameObject:
   - component: {fileID: 1255034525}
   - component: {fileID: 1255034524}
   - component: {fileID: 1255034526}
+  - component: {fileID: 1255034527}
   m_Layer: 0
   m_Name: BoardRoot
   m_TagString: Untagged
@@ -3957,6 +3958,26 @@ MonoBehaviour:
   specialActivationDuration: 0.12
   wispFlightDuration: 0.25
   clearDuration: 0.1
+  effectVisuals: {fileID: 1255034527}
+--- !u!114 &1255034527
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1255034523}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1939bba56d104a4280cabc6b2a71b61, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Presentation::Match3.Presentation.SpecialEffectVisuals
+  glowSprite: {fileID: 21300000, guid: a58913ac69aaeed40ae42d392b3fccbb, type: 3}
+  ringSprite: {fileID: 21300000, guid: 26da42a9454feda4fb35b3a6655a647e, type: 3}
+  streakSprite: {fileID: 21300000, guid: b1eeecaeacf54c34ba0acb11f8b35ac5, type: 3}
+  spriteMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  particleMaterial: {fileID: 2100000, guid: 7b01df0a13537d94eb8d5140cbffb5a5, type: 2}
+  lineMaterial: {fileID: 2100000, guid: f03b8cbcc565bc4469421ad943b444d0, type: 2}
+  sortingOrder: 5
 --- !u!4 &1255034525
 Transform:
   m_ObjectHideFlags: 0

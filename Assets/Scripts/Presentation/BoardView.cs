@@ -19,9 +19,13 @@ namespace Match3.Presentation
         [SerializeField] private float wispFlightDuration = 0.25f;
         // Seconds matched views take to shrink and fade before they are removed; 0 removes them instantly.
         [SerializeField] private float clearDuration = 0.1f;
+        // Optional presentation-only glows, arcs and sparks for special activations; none keeps the pop-only feedback.
+        [SerializeField] private SpecialEffectVisuals effectVisuals;
 
         // Find a visual by cell address and track only our own clones for cleanup.
         private readonly Dictionary<GridPosition, TileView> tileViews = new Dictionary<GridPosition, TileView>();
+        // The size of the last rendered Board (0 x 0 before the first render), for effect bounds only.
+        private Vector2Int renderedSize;
 
         // Called when a level starts: checks the Inspector values a move reads only later, so a broken setup fails
         // here instead of after a move has locked input. Required sprites are the palette's colours (refill spawns
@@ -42,6 +46,10 @@ namespace Match3.Presentation
             ValidateConfiguredDuration(specialActivationDuration, nameof(specialActivationDuration));
             ValidateConfiguredDuration(wispFlightDuration, nameof(wispFlightDuration));
             tilePrefab.ValidateSelectionHighlight();
+            if (effectVisuals != null)
+            {
+                effectVisuals.ValidateConfiguration();
+            }
 
             foreach (TileType tileType in palette)
             {
@@ -76,8 +84,13 @@ namespace Match3.Presentation
                 throw new InvalidOperationException("Tile spacing must be a positive finite value.");
             }
 
-            // Remove the previous grid before creating its replacement.
+            // Remove the previous grid before creating its replacement; no effect of the old board may linger.
             ClearViews();
+            renderedSize = new Vector2Int(board.Width, board.Height);
+            if (effectVisuals != null)
+            {
+                effectVisuals.StopAll();
+            }
             // If no root is assigned, parent tiles to this GameObject instead.
             Transform root = tileRoot != null ? tileRoot : transform;
 
@@ -203,10 +216,28 @@ namespace Match3.Presentation
                     target = FindVisibleView(effect.RemoteTarget.Value);
                 }
 
-                steps[i] = new SpecialEffectFeedback.Step(origin, highlighted.ToArray(), flightEnd, target);
+                steps[i] = new SpecialEffectFeedback.Step(effect, origin, highlighted.ToArray(), flightEnd, target);
             }
 
-            return SpecialEffectFeedback.Animate(steps, specialActivationDuration, wispFlightDuration, onActivationStarted);
+            return SpecialEffectFeedback.Animate(steps, specialActivationDuration, wispFlightDuration, onActivationStarted,
+                effectVisuals);
+        }
+
+        // The world-space box of the rendered board's cell centres, so effects can stay over the board.
+        internal bool TryGetCellCentreBounds(out Vector3 min, out Vector3 max)
+        {
+            Vector3 first = GetWorldPosition(new GridPosition(0, 0));
+            Vector3 last = GetWorldPosition(new GridPosition(renderedSize.x - 1, renderedSize.y - 1));
+            min = Vector3.Min(first, last);
+            max = Vector3.Max(first, last);
+            return renderedSize.x > 0 && renderedSize.y > 0;
+        }
+
+        // The type a visible view shows at this cell, or null for a hole; used only for effect colours.
+        internal TileType? VisibleTypeAt(GridPosition position)
+        {
+            var view = FindVisibleView(position);
+            return view != null ? view.Type : (TileType?)null;
         }
 
         // A hole has no view (cleared) or a hidden Empty view (initial render); neither is shown as affected.

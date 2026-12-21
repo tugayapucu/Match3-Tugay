@@ -13,6 +13,8 @@ namespace Match3.Presentation
         // One effect to show. The origin is never in Highlighted, so it gets only its own, stronger pop.
         internal sealed class Step
         {
+            // Core's own planned effect: what the visuals draw (footprint, type), never recomputed here.
+            public readonly SpecialEffect Effect;
             public readonly TileView Origin;
             public readonly TileView[] Highlighted;
             // Where the Wisp flies (Core's RemoteTarget), or null for no flight.
@@ -20,8 +22,10 @@ namespace Match3.Presentation
             // The visible view at the RemoteTarget, given the strong pop on landing; null if that cell shows nothing.
             public readonly TileView Target;
 
-            public Step(TileView origin, TileView[] highlighted, Vector3? flightEnd = null, TileView target = null)
+            public Step(SpecialEffect effect, TileView origin, TileView[] highlighted, Vector3? flightEnd = null,
+                TileView target = null)
             {
+                Effect = effect;
                 Origin = origin;
                 Highlighted = highlighted;
                 FlightEnd = flightEnd;
@@ -36,8 +40,10 @@ namespace Match3.Presentation
 
         // BoardView validates the durations and resolves every view before calling this helper.
         // One flat iterator (no nested coroutines), so each MoveNext is exactly one frame.
-        public static IEnumerator Animate(
-            Step[] steps, float durationPerStep, float flightDuration, System.Action<TileType> onActivationStarted)
+        // `visuals` is optional: it adds glows, arcs, trails and sparks without changing this timeline, so the board,
+        // sounds and input lock behave identically with or without it.
+        public static IEnumerator Animate(Step[] steps, float durationPerStep, float flightDuration,
+            System.Action<TileType> onActivationStarted, SpecialEffectVisuals visuals = null)
         {
             if (steps.Length == 0 || durationPerStep <= 0f)
             {
@@ -65,6 +71,10 @@ namespace Match3.Presentation
             {
                 // Local burst: start fully grown, then settle; even a one-frame effect is visible.
                 onActivationStarted?.Invoke(step.Origin.Type);
+                if (visuals != null)
+                {
+                    visuals.PlayActivation(step.Effect);
+                }
                 for (float elapsed = 0f; elapsed < durationPerStep; elapsed += Time.deltaTime)
                 {
                     float strength = 1f - elapsed / durationPerStep;
@@ -90,24 +100,37 @@ namespace Match3.Presentation
                 }
 
                 // Flight: a temporary copy of the Wisp's picture travels to Core's RemoteTarget at the Wisp's popped
-                // size, so it reads as launched. The real Wisp view, the Board and the lookup are untouched.
-                GameObject flyer = CreateFlyer(step.Origin, scales[step.Origin] * (1f + OriginGrowth));
+                // size, so it reads as launched. The real Wisp view, the Board and the lookup are untouched. With
+                // visuals the copy is pooled, trails energy and curves, still from the Wisp to exactly that target.
+                Vector3 poppedScale = scales[step.Origin] * (1f + OriginGrowth);
+                Transform flyer = visuals != null
+                    ? visuals.AcquireFlyer(step.Origin, Vector3.Scale(poppedScale, step.Origin.transform.parent != null
+                        ? step.Origin.transform.parent.lossyScale : Vector3.one))
+                    : CreateFlyer(step.Origin, poppedScale).transform;
                 Vector3 start = step.Origin.transform.position;
+                Vector3 control = visuals != null ? visuals.FlightControlPoint(start, step.FlightEnd.Value) : start;
                 for (float elapsed = 0f; elapsed < flightDuration; elapsed += Time.deltaTime)
                 {
                     float progress = TileEasing.EaseInOut(elapsed / flightDuration);
-                    flyer.transform.position = Vector3.Lerp(start, step.FlightEnd.Value, progress);
+                    flyer.position = visuals != null
+                        ? SpecialEffectVisuals.Bezier(start, control, step.FlightEnd.Value, progress)
+                        : Vector3.Lerp(start, step.FlightEnd.Value, progress);
                     yield return null;
                 }
 
                 // Landing: the copy sits on the target and shrinks into it, while the target takes the strong pop
                 // (the Wisp's actual hit), so the impact is visible.
-                Vector3 flyerScale = flyer.transform.localScale;
-                flyer.transform.position = step.FlightEnd.Value;
+                Vector3 flyerScale = flyer.localScale;
+                flyer.position = step.FlightEnd.Value;
+                if (visuals != null)
+                {
+                    visuals.PlayImpact(step.FlightEnd.Value);
+                }
+
                 for (float elapsed = 0f; elapsed < durationPerStep; elapsed += Time.deltaTime)
                 {
                     float strength = 1f - elapsed / durationPerStep;
-                    flyer.transform.localScale = flyerScale * strength;
+                    flyer.localScale = flyerScale * strength;
                     if (step.Target != null)
                     {
                         step.Target.transform.localScale = scales[step.Target] * (1f + OriginGrowth * strength);
@@ -116,9 +139,17 @@ namespace Match3.Presentation
                     yield return null;
                 }
 
-                // Hide at once; Destroy itself only happens at the end of the frame.
-                flyer.SetActive(false);
-                Object.Destroy(flyer);
+                // Hide at once; Destroy itself only happens at the end of the frame. A pooled copy keeps fading its
+                // trail and returns to the pool.
+                if (visuals != null)
+                {
+                    visuals.ReleaseFlyer(flyer);
+                }
+                else
+                {
+                    flyer.gameObject.SetActive(false);
+                    Object.Destroy(flyer.gameObject);
+                }
                 if (step.Target != null)
                 {
                     step.Target.transform.localScale = scales[step.Target];

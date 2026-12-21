@@ -2592,6 +2592,30 @@ namespace Match3.Presentation.Tests
             yield break;
         }
 
+        // Phase 18.6.2: the production board shows special-effect visuals from the generated assets.
+        [Test]
+        public void Scene_BoardShowsSpecialEffectVisuals_FromTheGeneratedAssets()
+        {
+            var visuals = boardView.GetComponent<SpecialEffectVisuals>();
+            Assert.That(visuals, Is.Not.Null);
+            Assert.That(Read<SpecialEffectVisuals>(boardView, "effectVisuals"), Is.SameAs(visuals));
+            Assert.DoesNotThrow(visuals.ValidateConfiguration);
+            Assert.That(Read<Material>(visuals, "spriteMaterial").shader.name,
+                Is.EqualTo("Universal Render Pipeline/2D/Sprite-Unlit-Default"), "Effects are not dimmed by 2D lights.");
+#if UNITY_EDITOR
+            foreach (var field in new[] { "glowSprite", "ringSprite", "streakSprite" })
+            {
+                Assert.That(UnityEditor.AssetDatabase.GetAssetPath(Read<Sprite>(visuals, field)),
+                    Does.StartWith("Assets/Art/Vfx/Vfx"), field);
+            }
+
+            Assert.That(UnityEditor.AssetDatabase.GetAssetPath(Read<Material>(visuals, "particleMaterial")),
+                Is.EqualTo("Assets/Art/Vfx/VfxParticle.mat"));
+            Assert.That(UnityEditor.AssetDatabase.GetAssetPath(Read<Material>(visuals, "lineMaterial")),
+                Is.EqualTo("Assets/Art/Vfx/VfxLine.mat"));
+#endif
+        }
+
         [Test]
         public void Scene_HudHiddenAtLoad_ShowsTheSelectedTierAtPlay()
         {
