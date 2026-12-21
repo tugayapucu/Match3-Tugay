@@ -43,6 +43,9 @@ namespace Match3.Presentation
         private float previousListenerVolume;
 
         public bool IsMuted { get; private set; }
+        // Temporary and never saved: set while a skipped Victory Celebration finishes, so its sounds stop and later
+        // requests are dropped. The saved mute, IsMuted and the AudioListener volume are untouched.
+        public bool IsSuppressed { get; private set; }
 
         private void OnEnable()
         {
@@ -77,7 +80,7 @@ namespace Match3.Presentation
 
         public void RequestSpecial(TileType type)
         {
-            if (!ownsListener || IsMuted)
+            if (!ownsListener || IsMuted || IsSuppressed)
                 return;
 
             AudioClip clip = type switch
@@ -93,7 +96,7 @@ namespace Match3.Presentation
 
         public void Request(SharedCue cue)
         {
-            if (!ownsListener || IsMuted)
+            if (!ownsListener || IsMuted || IsSuppressed)
                 return;
 
             AudioClip clip = cue switch
@@ -136,9 +139,19 @@ namespace Match3.Presentation
                 StopBoth();
         }
 
+        public void SetSuppressed(bool suppressed)
+        {
+            if (IsSuppressed == suppressed)
+                return;
+
+            IsSuppressed = suppressed;
+            if (suppressed && ownsListener)
+                StopBoth();
+        }
+
         private void ReplaceSessionPlayback(AudioClip clip)
         {
-            if (!ownsListener || IsMuted)
+            if (!ownsListener || IsMuted || IsSuppressed)
                 return;
 
             StopBoth();

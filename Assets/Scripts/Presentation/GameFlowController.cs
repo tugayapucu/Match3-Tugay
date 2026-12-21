@@ -5,7 +5,8 @@ using UnityEngine.InputSystem;
 
 namespace Match3.Presentation
 {
-    public enum GameFlowMode { Uninitialized, MainMenu, Playing, Outcome, Confirmation, Settings }
+    // Celebrating: a won level's Victory Celebration is running; the outcome follows when it ends.
+    public enum GameFlowMode { Uninitialized, MainMenu, Playing, Outcome, Confirmation, Settings, Celebrating }
 
     // Chooses sessions and navigation; Bootstrap and Core retain all in-level gameplay responsibilities.
     public sealed class GameFlowController : MonoBehaviour
@@ -49,6 +50,8 @@ namespace Match3.Presentation
         // In-game Back reuses guarded UI commands; only a separate Main Menu Back backgrounds Android.
         public bool HandleBack()
         {
+            // Checked before the busy guard: a celebration is busy by design, and Back is how Android skips it.
+            if (Mode == GameFlowMode.Celebrating) return bootstrap.SkipCelebration();
             if (Mode == GameFlowMode.Uninitialized || bootstrap.IsBusy) return false;
             switch (Mode)
             {
@@ -253,7 +256,7 @@ namespace Match3.Presentation
         private void StartSession(int index)
         {
             // Build first; bad configuration must not change the current flow state.
-            bootstrap.StartLevel(catalog[index], HandleLevelEnded);
+            bootstrap.StartLevel(catalog[index], HandleLevelEnded, HandleCelebrationEnded);
             hud.SetLevel(index + 1, catalog.Count);
             CurrentLevelIndex = index;
             PendingConfirmation = null;
@@ -272,16 +275,37 @@ namespace Match3.Presentation
             if (Mode != GameFlowMode.Playing) return;
             if (status != LevelStatus.Won && status != LevelStatus.Lost)
                 throw new ArgumentOutOfRangeException(nameof(status));
+            // Saved now, before any celebration step: closing the app mid-celebration keeps the level completed.
             if (status == LevelStatus.Won) Progression = store.Save(CurrentLevelIndex + 1);
             outcome = status;
-            Mode = GameFlowMode.Outcome;
+            // Bootstrap has already decided, inside this move, whether the win celebrates; it holds the outcome card.
+            bool celebrating = status == LevelStatus.Won && bootstrap.IsCelebrating;
+            Mode = celebrating ? GameFlowMode.Celebrating : GameFlowMode.Outcome;
             bootstrap.SetInputAvailable(false);
-            hud.SetOutcomePresentation(status == LevelStatus.Lost ? "Out of Moves"
-                : CurrentLevelIndex + 1 < catalog.Count ? "Level Complete!" : "All Levels Complete",
-                status == LevelStatus.Lost ? "Retry"
-                : CurrentLevelIndex + 1 < catalog.Count ? "Next Level" : "Play Again");
-            bootstrap.SoundEffects?.PresentOutcome(status == LevelStatus.Won);
+            ApplyOutcomePresentation();
+            // A celebrating win plays its victory sound at the reveal instead.
+            if (!celebrating) bootstrap.SoundEffects?.PresentOutcome(status == LevelStatus.Won);
             // Bootstrap's existing busy callback enables the outcome action only after FinishSwap unlocks.
+        }
+
+        // Bootstrap calls this once, for the current session only, after it has scored the celebration and released
+        // the held card. The Mode check also absorbs a duplicate call.
+        private void HandleCelebrationEnded()
+        {
+            if (Mode != GameFlowMode.Celebrating) return;
+            Mode = GameFlowMode.Outcome;
+            // Bootstrap's reveal redrew the card with the HUD's generic title; the flow's final-level wording wins.
+            ApplyOutcomePresentation();
+            bootstrap.SoundEffects?.PresentOutcome(true);
+        }
+
+        // Only the flow knows the catalog position, so it supplies the final title and action label.
+        private void ApplyOutcomePresentation()
+        {
+            hud.SetOutcomePresentation(outcome == LevelStatus.Lost ? "Out of Moves"
+                : CurrentLevelIndex + 1 < catalog.Count ? "Level Complete!" : "All Levels Complete",
+                outcome == LevelStatus.Lost ? "Retry"
+                : CurrentLevelIndex + 1 < catalog.Count ? "Next Level" : "Play Again");
         }
 
         private void HandleOutcomeAction()

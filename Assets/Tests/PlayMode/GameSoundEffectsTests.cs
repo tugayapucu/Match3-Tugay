@@ -176,6 +176,47 @@ namespace Match3.Presentation.Tests
             AssertCommands((sharedSource, clips["button"]));
         }
 
+        // Step 18.6.3c: a skipped celebration silences playback temporarily; nothing about the saved mute changes.
+        [Test]
+        public void Suppression_StopsBothSlots_DropsEveryRequest_AndNeverTouchesTheSavedMute()
+        {
+            root.SetActive(true);
+            effects.RequestSpecial(TileType.Propeller);
+            effects.Request(SharedCue.Create);
+            commands.Clear();
+
+            effects.SetSuppressed(true);
+            Assert.That(effects.IsSuppressed, Is.True);
+            AssertCommands((specialSource, null), (sharedSource, null));
+            commands.Clear();
+            effects.SetSuppressed(true);
+            effects.RequestSpecial(TileType.HorizontalRocket);
+            effects.Request(SharedCue.Cascade2);
+            effects.PresentOutcome(true);
+            effects.PlayAcceptedNavigation();
+            Assert.That(commands, Is.Empty, "A repeated suppression and every request are silent.");
+            Assert.That(effects.IsMuted, Is.False);
+            Assert.That(AudioListener.volume, Is.EqualTo(InitialVolume));
+            Assert.That(PlayerPrefs.HasKey(key), Is.False, "Suppression is never saved.");
+
+            effects.SetSuppressed(false);
+            Assert.That(effects.IsSuppressed, Is.False);
+            Assert.That(commands, Is.Empty, "Releasing plays nothing by itself.");
+            effects.PresentOutcome(true);
+            AssertStopsThenShared("victory");
+
+            // Muted and suppressed are independent: releasing suppression leaves the saved mute in force.
+            effects.SetMuted(true);
+            effects.SetSuppressed(true);
+            effects.SetSuppressed(false);
+            commands.Clear();
+            effects.PresentOutcome(true);
+            Assert.That(commands, Is.Empty);
+            Assert.That(effects.IsMuted, Is.True);
+            Assert.That(preference.LoadMuted(), Is.True);
+            Assert.That(AudioListener.volume, Is.Zero);
+        }
+
         [Test]
         public void InitialPreferenceAndReenable_ApplyMuteAndRestoreTheVolumeOnRelease()
         {

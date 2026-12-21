@@ -49,6 +49,8 @@ namespace Match3.Presentation
         private bool gameplayActionsAvailable = true;
         private bool levelOver;
         private bool hudVisible = true;
+        // A celebrating win keeps its finished outcome hidden, and its buttons unusable, until Bootstrap releases it.
+        private bool outcomeHeld;
 
         public void Initialize(Action onRestartRequested, Action onOutcomeRequested, Action onMenuRequested,
             Action onSettingsRequested = null)
@@ -178,7 +180,7 @@ namespace Match3.Presentation
         // CanvasGroup, and the dimmer lives outside it. So both are deactivated, not just faded, while hidden.
         private void RefreshOutcome()
         {
-            bool showOutcome = levelOver && hudVisible;
+            bool showOutcome = levelOver && hudVisible && !outcomeHeld;
             outcomePanel.SetActive(showOutcome);
             outcomeDimmer.SetActive(showOutcome);
         }
@@ -195,8 +197,16 @@ namespace Match3.Presentation
         {
             restartButton.interactable = actionsAvailable && !levelOver && gameplayActionsAvailable;
             gameplayMenuButton.interactable = actionsAvailable && !levelOver && gameplayActionsAvailable;
-            playAgainButton.interactable = actionsAvailable && levelOver;
-            outcomeMenuButton.interactable = actionsAvailable && levelOver;
+            playAgainButton.interactable = actionsAvailable && levelOver && !outcomeHeld;
+            outcomeMenuButton.interactable = actionsAvailable && levelOver && !outcomeHeld;
+        }
+
+        // Values keep updating while held: the stats show the real moves and score, and the hidden card is ready.
+        public void HoldOutcome(bool held)
+        {
+            outcomeHeld = held;
+            RefreshOutcome();
+            RefreshActionAvailability();
         }
 
         // Flow can suppress gameplay commands for a prompt without changing the move's existing busy gate.

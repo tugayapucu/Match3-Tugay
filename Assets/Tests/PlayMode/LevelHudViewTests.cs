@@ -231,6 +231,37 @@ namespace Match3.Presentation.Tests
             Assert.That(hud.PlayAgain.interactable && hud.OutcomeMenu.interactable, Is.True);
         }
 
+        // Step 18.6.3c: a celebrating win holds its card. The stats keep updating; the card, dimmer and outcome actions
+        // stay unavailable until release, and the released card shows the score as it stands then.
+        [Test]
+        public void HoldOutcome_HidesTheFinishedOutcomeAndItsActions_UntilReleased()
+        {
+            hud.View.SetRestartAvailable(true);
+            hud.View.HoldOutcome(true);
+            var won = Won();
+            hud.View.Show(won);
+            Assert.That(hud.OutcomePanel.activeSelf || hud.OutcomeDimmer.activeSelf, Is.False);
+            Assert.That(hud.PlayAgain.interactable || hud.OutcomeMenu.interactable, Is.False);
+            Assert.That(hud.Restart.interactable || hud.GameplayMenu.interactable, Is.False, "The level is over.");
+            Assert.That(hud.Moves.text, Is.EqualTo("4"), "The real remaining moves are shown while held.");
+            Assert.That(hud.Score.text, Is.EqualTo("300"));
+
+            won.ApplyCelebration(new ResolutionResult(new[] { TileType.Blue }), 4);
+            hud.View.Show(won);
+            Assert.That(hud.OutcomePanel.activeSelf, Is.False, "Showing again does not release the hold.");
+            hud.View.HoldOutcome(false);
+            Assert.That(hud.OutcomePanel.activeSelf && hud.OutcomeDimmer.activeSelf, Is.True);
+            Assert.That(hud.PlayAgain.interactable && hud.OutcomeMenu.interactable, Is.True);
+            Assert.That(hud.OutcomeScore.text, Is.EqualTo("800"), "300 + 100 cleared + 4 x 100 unconverted.");
+
+            // A held flag never leaks into a new level, which shows no card either way.
+            hud.View.HoldOutcome(true);
+            hud.View.Show(new LevelProgress(20, TileType.Red, 25, 100));
+            hud.View.HoldOutcome(false);
+            Assert.That(hud.OutcomePanel.activeSelf, Is.False);
+            Assert.That(hud.Restart.interactable, Is.True);
+        }
+
         // The full-screen dimmer sits outside the HUD's CanvasGroup, so the view applies
         // "level over AND HUD visible" itself, whichever of Show and SetVisible comes last.
         [Test]
