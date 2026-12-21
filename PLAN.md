@@ -1835,6 +1835,19 @@ after Codex's independent review:
 Simulated winning boards needed at most 12 rounds, and special-heavy stress
 boards at most 15. The projected full regression is now 919 EditMode and 558
 PlayMode passes. Next is 18.6.3c, flow integration.
+
+**Update (2026-12-22):** 18.6.3c, flow integration, is committed (`990cf95`)
+after Codex's independent review:
+- progression is saved at the win, before the celebration starts;
+- the outcome is held until the reveal, with input locked throughout;
+- Back, the view and a 6-second timeout share one Skip;
+- sound effects are temporarily suppressed on Skip;
+- the bonus is added only for a completed celebration;
+- the celebration has its own seed stream.
+
+SampleScene keeps the immediate outcome until 18.6.3d adds the GALACTIC BONUS
+banner, the Skip button and the scene wiring. The projected full regression is
+now 919 EditMode and 575 PlayMode passes.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 

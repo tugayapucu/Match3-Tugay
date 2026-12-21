@@ -3074,6 +3074,180 @@ rules) and `a5db15d` (Presentation).
 - **Timing note:** in a watched run, a parent step continues in the same
   frame its nested animation ends. That affects timing only, never results.
 
+### 18.6 Step 3c — Celebration flow integration (2026-12-22)
+
+Claude implemented this checkpoint. Codex approved it ("APPROVED WITH
+RECOMMENDATIONS", no blocking defects), and the coordinator accepted it.
+Commit: `990cf95` (production code and its tests together).
+
+**Scope.**
+- **Production:** `BoardBootstrap`, `GameFlowController`, `LevelHudView`,
+  `GameSoundEffects`, and the new `VictoryCelebrationView`.
+- **Unchanged:** Core, `BoardResolutionRunner`, `CelebrationRun`, scenes,
+  prefabs and version fields.
+- **SampleScene** assigns no celebration view yet, so production still shows
+  the outcome immediately until 3d wires the view. The integration is
+  exercised through test fixtures only.
+
+**Seed.** The dedicated celebration stream is
+`new System.Random(unchecked(definition.Seed ^ 0x0CE1EB8A))`, recreated in
+every `StartLevel`. The refill (`Seed`) and targeting (`Seed ^ 0x5EED1234`)
+streams are created exactly as before. The celebration stream is drawn only
+when a win plans its conversions, so pre-victory gameplay and Restart replay
+are unchanged.
+
+**State transitions and ownership.**
+- **At the winning move,** still inside the move lock, Bootstrap decides
+  whether to celebrate: a view must be assigned, and there must be moves left
+  or specials on the board.
+  - If so, it plans the conversions, creates the run without stepping it,
+    holds the outcome card and shows the view.
+  - The flow then saves progression and enters `GameFlowMode.Celebrating`.
+    Without a celebration it enters `Outcome` as before.
+- **Bootstrap owns the run** through a coroutine. It yields once, then calls
+  `Tick` every frame, so the first celebration step comes a frame after the
+  save.
+- **Three end paths:**
+
+  | Path | When | Bonus | Outcome shown | Victory sound | Flow told |
+  |---|---|---|---|---|---|
+  | reveal | the current run stops: Completed, Failed, or Cancelled by an outside redraw | Completed only | yes | once | yes |
+  | replacement | `StartLevel` during a celebration | no | no | no | no |
+  | teardown | `OnDisable` | no | no | no | no |
+
+- **Every path** cancels the run, ends sound suppression and hides the view.
+  Each cleanup step is isolated by its own try/catch. The fields are cleared
+  first, so a second call finds nothing to end.
+- **Stale and duplicate completions** are ignored twice: Bootstrap checks the
+  run's identity, and the flow checks it is still `Celebrating`.
+- **Fallback:** if the celebration cannot start, the win shows the immediate
+  outcome. If the flow's callback throws, the run is dropped and the card
+  released before the exception continues.
+
+**Progression and scoring.**
+- Progression is saved synchronously at the win, once, before the first
+  celebration step. Closing the app mid-celebration keeps the level
+  completed. No progression migration was needed.
+- **Completed:** `ApplyCelebration(run.Cleared, plan.UnconvertedMoves)` runs
+  once, and the reveal shows the final score.
+- **Failed or Cancelled in the current session:** no bonus, the winning score
+  is kept, the failure is logged, and the player can continue. A failed final
+  redraw still reveals.
+- The moves counter shows the real remaining moves. The final level still
+  offers "All Levels Complete" with Play Again.
+
+**Outcome hold and input isolation.**
+- `LevelHudView.HoldOutcome` keeps the outcome card, its dimmer and its
+  buttons hidden and non-interactable until the reveal.
+- `IsBusy` includes the celebration. The run is created inside the original
+  move lock, so there is no unlocked frame between the move and the
+  celebration.
+- Restart, Settings, Leave, Main Menu, Next, Retry and Play Again are refused
+  in `Celebrating`.
+
+**Skip, timeout and audio.**
+- `SkipCelebration()` is shared by Android Back, the view's Skip request and
+  the timeout. A repeated request is harmless.
+- **Timeout:** 6 s of frame time from the first step requests Skip once. It is
+  independent of the 24-round budget, which is unchanged. This is not a hard
+  6-second guarantee, and mobile cost was not measured.
+- **Audio:** `GameSoundEffects.SetSuppressed(true)` on Skip stops both slots
+  and drops later requests. Suppression is temporary, never saved, and ends on
+  every path before the reveal. The saved Sound preference, mute and listener
+  volume are untouched.
+  - A celebrating win plays the victory sound once, at the reveal.
+  - A non-celebrating win plays it immediately.
+  - Stale and torn-down sessions never play it.
+  - Loss audio is unchanged, and there is no music.
+
+**Initial failure and correction.**
+- **Run 1** of the focused set passed 516 of 517.
+  `Celebration_FinalLevelWithZeroMoves_FiresTheSpecialsLeft_ThenOffersPlayAgain`
+  read "Level Complete!" instead of "All Levels Complete".
+- **Cause:** Bootstrap's reveal (`levelHud.Show`) overwrote the title the
+  flow had set at the win.
+- **Fix:** the flow re-applies its outcome title and action at the reveal
+  through `ApplyOutcomePresentation`. The test and its assertion are
+  unchanged. Codex confirmed the production assembly was rebuilt and the test
+  assembly was not.
+
+**Tests.** Focused PlayMode runs only. Core is unchanged, so no EditMode run
+was needed.
+- **The set:** 517 cases. BoardBootstrap 143, BoardInputController 119,
+  BoardViewResolution 56, CelebrationResolution 11, CompactHudView 10,
+  GameSoundEffects 14, LevelHudView 66, RegularHudView 11, SceneTouchInput 80,
+  TallHudView 7.
+- **Run 1:** 516 passed, 1 failed (above). **Run 2:** 517 passed, 0 failed,
+  0 skipped, 129.7 s.
+- **17 new cases:**
+  - 15 in `BoardBootstrapCelebrationTests`, a new part of the
+    `BoardBootstrapTests` fixture;
+  - 1 in `GameSoundEffectsTests` (suppression);
+  - 1 in `LevelHudViewTests` (the outcome hold).
+- **What they cover:**
+  - **Progression and scoring:** save before the first step, exactly-once
+    save and bonus, reopen after an interrupted celebration, zero moves with
+    and without specials, the final level, and watched-versus-skipped
+    equality of tiles, rounds, passes, cleared lists and score;
+  - **Flow and input:** the held outcome, no unlocked frame, refused actions,
+    Back and view Skip, repeated Skip, the timeout, and no view assigned;
+  - **Failure and lifecycle:** step failure, final-redraw failure,
+    cancellation by an outside redraw, stale and duplicate completions,
+    component disable, object deactivation, and session replacement;
+  - **Audio:** stop on Skip, suppression and restore, one victory sound, and
+    the saved mute.
+- **Logged exceptions:** only the injected faults and two existing
+  `GameSoundEffects` validation messages, all expected by their tests. There
+  were no Input System, test-runner or FMOD entries.
+- **Restart WatchList:** all four cases passed in both runs (positions 450,
+  451, 485 and 486); the `ba282de` trigger did not fire.
+- **Editor:** afterwards SampleScene was clean, Play Mode was off, and the
+  11 Editor preference values were unchanged.
+- **Projected full regression:** **919 EditMode** and **575 PlayMode**
+  passes (558 + 17), **1,494** in total, plus the three expected skips. The
+  official Release D baseline stays 1,398 passes until the next full run.
+
+**Evidence.** `Builds/Validation/Phase18_6/step3c_flow/` (ignored): both runs'
+results, log slices and summaries, the reviewed diff and new files. 13 files,
+manifest SHA-256
+`53002c3f9c23896fa7f36b16e7fc03bf32789a2735228a1e74fe0dce9daf9914`.
+`ProjectAuditorSettings-restoration.txt` was added afterwards, outside the
+manifest.
+
+**Unrelated Project Auditor modification.**
+- **What happened:** just after run 2, Unity's Project Auditor rewrote
+  `ProjectSettings/ProjectAuditorSettings.asset`, appending a duplicate
+  settings object. Only the YAML identifier differed, and the change added
+  trailing whitespace.
+- **Handling:** it was kept out of the 3c work and saved as evidence. With
+  approval, after confirming the diff was byte-identical to the saved copy,
+  that single file was restored from HEAD. The duplicate was never committed.
+
+**Codex review and deferred observations.**
+- **P2, accepted as a documented limitation:**
+  - **The case:** if Bootstrap is disabled during a celebration and later
+    re-enabled in the same session, the run has been cancelled, the outcome
+    stays held, and the flow stays in `Celebrating`, where Back has nothing to
+    skip.
+  - **Why it is accepted:** no current production route disables Bootstrap
+    temporarily. The teardown policy stays, and no re-enable recovery was
+    added.
+  - **Rule for 3d:** never disable `BoardBootstrap` or its GameObject to show
+    or hide celebration UI.
+- **P3, deferred test-strength improvement:** the step and redraw fault cases
+  expect any exception message (`LogAssert.Expect(LogType.Exception,
+  new Regex("."))`). The saved logs show the intended exceptions. Matching the
+  missing-view and missing-prefab messages explicitly is deferred; the
+  accepted tests were not changed or rerun.
+
+**Remaining for 3d.**
+- The GALACTIC BONUS banner and Skip button.
+- Responsive layout across the Compact, Regular and Tall tiers.
+- SampleScene wiring of the view.
+- The shared `SceneTouchInputTests` completion helper through the real Skip
+  route.
+- Production-scene coverage of a genuine winning move and the Skip touch.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
