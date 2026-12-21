@@ -200,6 +200,37 @@ namespace Match3.Core.Tests
             Assert.That(exception.ParamName, Is.EqualTo("random"));
         }
 
+        [Test]
+        public void SpecialActivations_ListEverySpecialInYThenXOrder_WithoutTargetColours()
+        {
+            var board = TestBoards.Create(
+                "RLGF",
+                "B.TY",
+                "HRGV");
+
+            var activations = VictoryCelebration.SpecialActivations(board);
+
+            var positions = new List<GridPosition>();
+            foreach (SpecialActivation activation in activations)
+            {
+                positions.Add(activation.Position);
+                Assert.That(activation.TargetColor, Is.Null, "A Spectrum aims at the most common colour, as when hit.");
+            }
+
+            Assert.That(positions, Is.EqualTo(new[]
+            {
+                new GridPosition(0, 0), new GridPosition(3, 0), new GridPosition(2, 1),
+                new GridPosition(1, 2), new GridPosition(3, 2)
+            }));
+        }
+
+        [Test]
+        public void SpecialActivations_NullBoard_Throws()
+        {
+            var exception = Assert.Throws<ArgumentNullException>(() => VictoryCelebration.SpecialActivations(null));
+            Assert.That(exception.ParamName, Is.EqualTo("board"));
+        }
+
         // An 8x8 board of normal colours (matches do not matter here: planning ignores them).
         private static Board FullBoard(int seed)
         {

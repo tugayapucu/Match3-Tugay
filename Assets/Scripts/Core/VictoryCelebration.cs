@@ -10,6 +10,39 @@ namespace Match3.Core
         // At most this many remaining moves become Beams; the rest earn LevelProgress.PointsPerUnconvertedMove.
         public const int MaxConversions = 12;
 
+        // Activation passes: every special on the board after the conversions, then one sweep for specials that the
+        // celebration's own cascades created. Anything left after that stays on the board.
+        public const int MaxActivationPasses = 2;
+
+        // One budget for the whole celebration: at most this many resolution rounds (each ends with a completed refill).
+        // The budget is checked only before a round starts, so it never interrupts a clear, fall or refill.
+        public const int MaxResolutionRounds = 24;
+
+        // Every special on the board, in Y-then-X order, as activation requests. None carries a target colour, so a
+        // Spectrum aims at the board's most common colour, as when it is hit by another effect.
+        public static IReadOnlyList<SpecialActivation> SpecialActivations(Board board)
+        {
+            if (board == null)
+            {
+                throw new ArgumentNullException(nameof(board));
+            }
+
+            var activations = new List<SpecialActivation>();
+            for (int y = 0; y < board.Height; y++)
+            {
+                for (int x = 0; x < board.Width; x++)
+                {
+                    var position = new GridPosition(x, y);
+                    if (TileRules.IsSpecial(board.GetTile(position)))
+                    {
+                        activations.Add(new SpecialActivation(position));
+                    }
+                }
+            }
+
+            return activations.AsReadOnly();
+        }
+
         // Candidates are the normal tiles in Y-then-X order. For each conversion the stream draws, in this order:
         // the cell (a partial Fisher-Yates shuffle, so without replacement), then the Beam's orientation.
         // Exactly two draws per conversion; nothing is drawn when there is nothing to convert.
