@@ -2675,6 +2675,168 @@ holds:
 - the initial, follow-up and final manifests. `SHA256SUMS.txt` lists 55
   files, all verified.
 
+### 18.6 Step 2 — Special-item visual effects (2026-12-20)
+
+Claude implemented this step. Codex reviewed it independently and found no
+blocking defects ("APPROVED WITH RECOMMENDATIONS"). The human accepted the
+visuals and then approved the final status. Commit: `83a4f06`.
+
+**Design.** The effects are presentation only. Core's plan, targeting,
+randomness, scoring, goals and resolution are unchanged. No packages were
+added.
+- **`SpecialEffectVisuals`** (new, on `BoardRoot` next to `BoardView`)
+  owns fixed-capacity pools, built once:
+  - 24 glow and ring sprites;
+  - 16 Spectrum arc lines;
+  - 3 Wisp copies, each with a trail;
+  - one particle system, capped at 320 sparks.
+
+  When a pool is full, the oldest effect is recycled. Spark directions are
+  fixed patterns, so no gameplay randomness is used.
+- **`SpecialEffectFeedback`** starts each activation's visual right after
+  the existing sound callback, using Core's `SpecialEffect`. The blocking
+  timeline is unchanged: 0.12 s pop, 0.25 s Wisp flight, 0.12 s landing.
+  The effects overlap the clear, fall and refill animations.
+  - With visuals, the Wisp copy comes from the pool, trails, and follows a
+    curve whose endpoints are exactly Core's cells.
+  - Without visuals, behaviour is unchanged.
+- **`BoardView`:**
+  - holds the optional `effectVisuals` reference and validates it at level
+    start;
+  - `Render` (a new level or restart) stops every effect;
+  - two read-only helpers: the visible tile type at a cell (for arc colour)
+    and the bounds of the cell centres (for the flight clamp).
+- **Effects:**
+  - **Beam:** a directional glow with a bright core shearing along the row
+    or column, plus sparks.
+  - **Wisp:** a takeoff glow, a curved trailed flight, then an impact glow
+    and ring.
+  - **Nova:** a central flash, an expanding shockwave ring and radial
+    sparks.
+  - **Spectrum:** an arc to each target in that gem's colour, with a burst
+    as each arrives.
+- **Rendering:** URP's `Sprite-Unlit-Default` with normal alpha blending.
+  There is no additive overdraw, no full-screen flash and no dimming by 2D
+  lights. All effects share the materials.
+- **Assets:** three generated textures and two materials, documented in
+  [Docs/Art/README.md](../Art/README.md).
+
+**Measured durations.** Real Play Mode in SampleScene, Android 1080×1920,
+Very Low quality, with a real swap. Each stepped frame is 20 ms of game
+time, so spans are rounded to 20 ms.
+
+| Effect | Visible span | Approved target |
+|---|---|---|
+| Beam (horizontal and vertical) | 0.34 s | 250–350 ms |
+| Nova | 0.40 s | 300–450 ms |
+| Spectrum | 0.52 s | 400–650 ms |
+
+Wisp, measured from takeoff:
+- the copy is visible for 0.54 s: the blocking pop, flight and landing;
+- the visible afterglow ends at 0.70 s (0.72 s on the top-row flight);
+- the copy returns to the pool at 0.78 s, after its trail fades.
+
+In the Beam → Nova → Wisp chain, the copy returns at 1.06 s. The Wisp
+afterglow exceeds the 350–500 ms target. This is an **accepted, recorded
+deviation**: it doesn't lengthen the blocking timeline, and Codex agreed it
+should stay. Peak counts in the captures were 7 sprites, 11 arcs, 1 Wisp
+copy and 66 sparks.
+
+**Resources.**
+- The three textures hold 0.375 MiB of raw pixels (uncompressed RGBA32 on
+  Android, no mipmaps).
+- The pools hold 44 lightweight objects, created once.
+- No objects are created per effect. Small per-activation allocations
+  remain possible, such as enumerating a Spectrum's target list. **Zero
+  allocations is not claimed.**
+- Allocation, batching, overdraw and frame time on a physical device are
+  **not measured**; they are deferred to Phase 19.
+
+**Codex review and resolutions.**
+- **P2 — long Wisp flights could leave the screen.** The left column's
+  centre is at x −4.55, past the camera edge at ±4.5. Fix: the curve now
+  bends towards the board centre, and the bend shrinks until every sampled
+  point stays within the rendered cell centres. Endpoints, durations,
+  targets and the straight path without visuals are unchanged. Interior
+  flights that already bent inwards keep their original curve.
+- **P2 — the Wisp duration was measured incorrectly.** The reported 0.76 s
+  was the end of the capture window. A recapture with input-lock and
+  visible-copy columns produced the figures above.
+- **P3 — the allocation claim was too strong.** The wording was corrected
+  as above.
+
+**Tests** (related tests only, as the owner instructed):
+- **EditMode:**
+  - `VfxAssetImportTests` (new, 5 cases) and `BoardResolutionRunnerTests`:
+    13 of 13.
+  - `WispFlightCurveTests` (new): 11 of 11. These cover both directions
+    along all four edges, both diagonals and an unchanged interior flight.
+- **PlayMode:** `SpecialEffectVisualsTests` (new, 5 cases),
+  `BoardViewResolutionTests`, `BoardBootstrapTests` and
+  `SceneTouchInputTests` (one new scene-wiring case). Every case passed in
+  its latest run. All runs are kept as evidence:
+  - Run 1: 268 of 269. The new identical-resolution test rendered its
+    boards before the swap. Fixed by swapping first.
+  - Run 2, new class only: 4 of 5. An assertion checked the effects after
+    they had correctly expired. Fixed by recording that effects appeared
+    during the loop.
+  - Run 3, new class only: 5 of 5.
+  - After the edge fix, `SpecialEffectVisualsTests` and
+    `BoardViewResolutionTests`: 61 of 61. The production-path Wisp test now
+    also asserts that every flight position stays over the board.
+- **What they verify:**
+  - each special type gets its own visual;
+  - the pools stay bounded;
+  - effects expire, and `StopAll` and `Render` clear them;
+  - the Wisp lands exactly on Core's target, and a reused trail starts
+    empty;
+  - with and without visuals, the board, result, both random streams,
+    activation order and finishing frame are identical;
+  - the assets import as specified and the scene is wired.
+- **Restart WatchList:** passed in every run; the `ba282de` trigger did not
+  fire. There were no Input System, test-runner or FMOD entries.
+- **No production assertion or existing expectation changed.** The two
+  fixture corrections were in the new test class.
+- **Projected full regression:** 890 EditMode and 547 PlayMode passes,
+  plus the three expected skips. The official baseline stays 1,398 passes
+  until the next full run.
+
+**Visual acceptance.** The human accepted all four effects and the Wisp
+afterglow, then authorized the edge fix and its recapture. Two
+observations are non-blocking:
+- on a corner target, the impact glow's soft halo can reach slightly past
+  the screen edge (the Wisp copy stays inside);
+- `git diff --check` flags the trailing space in Unity's standard
+  `m_Name: ` scene serialization.
+
+**Editor state.** Restored after capture:
+- Android 1080×1920, Very Low quality, Run In Background off;
+- `captureDeltaTime` 0;
+- SampleScene clean;
+- preferences at progression v1 = 1, with no v2 or sound key;
+- temporary capture keys deleted.
+
+**Evidence.** The ignored `Builds/Validation/Phase18_6/step2_vfx/` holds:
+- **`final/`:** Beam H, Beam V, Wisp, Nova, Spectrum and a
+  Beam → Nova → Wisp chain, 48 frames each. `review/` holds real-time GIFs,
+  contact sheets, `all-effects-realtime.mp4`,
+  `all-effects-quarter-speed.mp4` and `activation-frames.txt`.
+- **`final-r2/`:** after the edge fix, the Wisp, the chain, a left-column
+  flight and a top-row flight, 72 frames each, with
+  `review/wisp-durations.txt`.
+- **`tuning1/` and `tuning2/`:** earlier iterations.
+- **`tests/`:** every test XML file and its log slice, including the failed
+  runs.
+- **Also:** the capture scripts, the preflight and both postflight
+  readbacks, and `Implementation-tracked.diff`.
+- **Manifests:** `SHA256SUMS.txt` lists 1,078 files, all verified (SHA-256
+  `ab9496488cff9cfe7233ad174b879809e46be23833223990d25b8042081928ea`).
+  The earlier manifest is kept as `SHA256SUMS-first.txt`.
+
+**Deferred.** Physical S23 viewing, and allocation and frame-time
+measurement on a device, belong to Phase 19 and the release validation of
+`0.2.0 (6)`.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.

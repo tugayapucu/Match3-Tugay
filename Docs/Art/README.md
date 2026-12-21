@@ -1,5 +1,41 @@
 # Art Provenance
 
+## Phase 18.6.2 — Special-item VFX textures
+
+[GenerateVfxTextures.py](GenerateVfxTextures.py) draws three white textures
+with soft alpha shapes. It uses no reference images or external artwork.
+Sprites, particles and lines tint the same textures at runtime, so one set
+serves all four effects. Each pixel averages 4×4 sub-samples, and the script
+uses only Python's standard library. Run it from the repository root:
+
+```text
+python -I Docs/Art/GenerateVfxTextures.py
+```
+
+It writes to `Assets/Art/Vfx/` by default; `--out DIR` chooses another
+folder. Two runs on Windows with CPython 3.12.10 and zlib 1.3.1 produced
+identical bytes.
+
+| File | Size | Use | SHA-256 |
+|---|---|---|---|
+| `VfxGlow.png` | 128×128 | flashes, takeoff and impact glows, particles | `e413976304530c531653a2543b27db78e9473df05f7f81e2d31078ad129a7a0b` |
+| `VfxRing.png` | 256×256 | Nova shockwave, Wisp impact ring | `9c459804bd4f96aeb6ba459fdf597e7c92a1666e9a0c5bb39b0869a75e6669b8` |
+| `VfxStreak.png` | 256×64 | Beam strips, Wisp trail, Spectrum arcs | `2700d6affdb0971ee3885490c865f49c8f04fd0bca7be2c3c006074b309050f1` |
+| [GenerateVfxTextures.py](GenerateVfxTextures.py) (LF) | — | generator | `a84fa33b1d6de92bab7653a17401352d6742e10f02965c4b47df507eefdc8873` |
+
+Unity imports each one as a centred Single sprite with a Full Rect mesh and
+pixels-per-unit equal to its width, so every sprite is one world unit wide.
+Other settings: sRGB, Alpha Is Transparency, Clamp and Bilinear; mipmaps are
+off. Android uses uncompressed RGBA32 with a 256 px maximum, to avoid banding
+in the soft gradients. The three textures hold 384 KiB (0.375 MiB) of raw
+pixels.
+
+`VfxParticle.mat` (glow texture) and `VfxLine.mat` (streak texture) use URP's
+`Sprite-Unlit-Default` shader. The effect sprites use the same shader, with
+normal alpha blending rather than additive, so 2D lights don't dim the effects.
+All effects share these materials; nothing is copied per effect. Batching,
+overdraw and memory on a physical device are measured in Phase 19.
+
 ## Phase 18.3.2b — Orbital Energy normal gems
 
 [GenerateOrbitalGems.cs](GenerateOrbitalGems.cs) bakes the six Treatment C

@@ -1812,6 +1812,16 @@ targeting, is committed as `eb74fc5`. It was technically approved after
 Codex's independent review, and the twenty-level catalog stays unchanged.
 The projected full regression is 874 EditMode and 541 PlayMode passes. The
 official baseline stays 1,398 until the next full run.
+
+**Update (2026-12-21):** Step 18.6.2, special-item visual effects, is
+committed as `83a4f06`. It was approved after Codex's independent review and
+the human's visual acceptance. It is presentation only: pooled Beam, Wisp,
+Nova and Spectrum effects, with the blocking timeline unchanged. The Wisp
+afterglow is a recorded deviation from its duration target. The textures add
+0.375 MiB. Zero allocations is not claimed, and device performance is
+unmeasured until Phase 19. The projected full regression is now 890 EditMode
+and 547 PlayMode passes. Next is Step 18.6.3, the Victory Celebration, whose
+architecture goes to review before implementation.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 
