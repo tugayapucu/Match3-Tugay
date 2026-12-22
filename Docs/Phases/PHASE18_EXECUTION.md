@@ -3248,6 +3248,140 @@ manifest.
   route.
 - Production-scene coverage of a genuine winning move and the Skip touch.
 
+### 18.6 Step 3d — Galactic Bonus UI and scene wiring (2026-12-22)
+
+Claude implemented this checkpoint. Codex's first review required one layout
+correction (P2, below); after it, Codex gave an independent "APPROVED", and
+the coordinator accepted it. Commit: `2375c04` (production code, scene and
+tests together). The owner's personal visual acceptance is still pending.
+
+**Scope.**
+- **Production:** `VictoryCelebrationView` (the bar), `BoardBootstrap` (+6
+  lines: validates an assigned view at `StartLevel` and passes the plan's
+  Beam count and unconverted moves to `Show`), and SampleScene.
+- **Unchanged:** Core, scoring, the round budget, the seeds,
+  `BoardResolutionRunner`, `CelebrationRun`, `GameFlowController`, audio, the
+  HUD scripts, `SafeAreaLayout`, board geometry, Project Settings and version
+  fields.
+
+**Visual design.**
+- **Placement:** during a celebration a compact GALACTIC BONUS bar takes the
+  bottom button row's place: the same position and height, as wide as the top
+  HUD. The gap between the HUD and the board is only about 22 u in Compact
+  1080×1200 and Tall, so a separate banner would cover the board. The board
+  and the top HUD stay fully visible, and there is no dimmer.
+- **Banner:** "GALACTIC BONUS" in Fredoka with the Title material and the
+  main-menu title gradient, on the lilac-tinted Compact HUD shell with its
+  shadow. The detail line reads "+N Beams", "+N Beams · +P points",
+  "+P points" or "Remaining specials fire"; it never shows a zero reward.
+- **Skip:** a copy of the outcome card's button (same sprites and
+  sprite-swap states) with a 144 u touch target through `raycastPadding`. It
+  requests the skip once per showing and then disables itself; Android Back
+  still skips, and repeated requests are harmless.
+
+**Scene wiring (no feature flag).**
+- `LevelHud/VictoryCelebration` holds the view, after `BottomControls`. Its
+  content (`CelebrationBar`) is inactive outside a celebration. Only the
+  content is shown and hidden; `BoardBootstrap`, the flow and their
+  GameObjects stay enabled, as the 3c rule requires.
+- A new CanvasGroup on `BottomControls` hides Settings and Restart and blocks
+  their input during a celebration; `Hide` restores it.
+- Skip's image is the only raycast target in the bar; the decorative shell,
+  shadow and texts do not block raycasts.
+- **Scene diff against `e2cf393`:** 33 new YAML documents and 3 changed ones
+  (Bootstrap's `celebrationView` reference, the `BottomControls` component
+  list, LevelHud's child list). Each Editor save also rewrote TMP colour
+  caches on the two gameplay button labels; that drift was discarded, and the
+  committed scene keeps HEAD's document order. Unity's eight blank `m_Name: `
+  fields keep Unity's format.
+
+**The 544 u correction.**
+- **Problem (Codex P2):** at the 544 u Compact safe area the bar is 472 u.
+  With Skip at 268 u, a 24 u gap and 28 u text insets, the banner text had
+  124 u, while "GALACTIC BONUS" needs 234 u at its 28 pt minimum. The regular
+  geometry needs a bar of at least 582 u.
+- **Correction:** below a 600 u bar the view narrows Skip to the gameplay
+  buttons' 220 u minimum (`HudTierLayout.MinButtonWidth`) and uses a 16 u gap
+  and 16 u insets. The scene's auto-size minimums dropped from 28 to 22 pt
+  (title) and 20 to 16 pt (detail). Skip keeps its 112 u height, so its touch
+  target stays 144 u. Wider bars keep exactly their earlier values.
+- **Layout pass:** the bar recalculates only when the top HUD width or the
+  button row's position or height changes; `Show` forces one pass.
+- `ValidateConfiguration` also checks the hierarchy: both texts directly in
+  the banner, the banner in the content, and Skip directly in the content.
+
+**Layout measurements (run 2, Canvas units).**
+
+| Layout | Narrow | Bar | Banner | Skip | Title | Longest / specials-only detail | Gap to board |
+|---|---|---|---|---|---|---|---|
+| Regular 1080×1920 | no | 1008×136 | 716 | 268×112 | 52 pt | 30 / 30 pt | 120 |
+| Tall 904×1860 (synthetic) | no | 832×144 | 540 | 268×112 | 52 pt | 30 / 30 pt | 22.1 |
+| Compact 1080×1200 | no | 860.5×112 | 568.5 | 268×112 | 48.9 pt | 28.8 / 28.8 pt | 21.8 |
+| Compact 700 u | no | 628×112 | 336 | 268×112 | 33.5 pt | 25.5 / 27 pt | 242.6 |
+| Compact 544 u | yes | 472×112 | 236 | 220×112 | 24.4 pt | 18.6 / 19.7 pt | 582.5 |
+
+The longest message is "+12 Beams · +1800 points". In every layout the test
+checks that the bar and Skip's touch area stay inside the safe area and clear
+of the board panel and the top HUD; the 144 u touch target, and a raycast at
+Skip's centre hitting Skip; the unchanged button-row geometry; and that both
+messages stay on one line, without overflow, with every glyph inside the
+banner and no overlap between the lines.
+
+**Tests.** Focused PlayMode runs only; Core is unchanged.
+- **The set:** BoardBootstrap 143, CompactHudView 10, LevelHudView 66,
+  RegularHudView 11, SceneTouchInput 83, TallHudView 7,
+  VictoryCelebrationView 11.
+- **Run 1 (before the correction):** 330 passed, 0 failed, 0 skipped, 78.6 s.
+- **Run 2 (after it):** 331 passed, 0 failed, 0 skipped, 80.0 s, with the
+  Editor unfocused (the MCP test runner disables throttling during a run).
+- **14 new cases:**
+  - **3 production-scene cases:** a real winning touch (saved first, locked
+    with no gap, only the real Skip touch ends it, outcome after); the final
+    level reaching "All Levels Complete" after Skip; the five-layout check
+    above.
+  - **11 view cases:** the six `DetailText` forms, negative input and
+    overflow, Show/Hide and following the row, the narrow-to-regular switch,
+    one request per showing, and invalid input.
+- **Adapted:** `SceneTouchInputTests` wins now finish through the real Skip
+  button (`CompleteCelebration`); `BoardBootstrapCelebrationTests` uses the
+  shared `TestCelebrationView` fixture. No assertion was removed or changed.
+- **Logged exceptions:** only the expected 3c fault-injection messages.
+- **Restart WatchList:** all four cases passed in both runs (positions 253,
+  254, 288 and 289); the `ba282de` trigger did not fire.
+- **Projected full regression:** **919 EditMode** and **589 PlayMode**
+  passes (575 + 14), **1,508** in total, plus the three expected skips. The
+  official Release D baseline stays 1,398 passes until the next full run.
+
+**Evidence** (`Builds/Validation/Phase18_6/`, ignored; 51 verified manifest
+entries in total):
+- `step3d_ui/`: run 1, the first scene audit, and real Unity Play Mode
+  captures (Android, 1080×1920 Game view, Very Low): a watched celebration
+  GIF, a Skip GIF (one 4.86 s Editor pause shortened to 0.5 s) and layout
+  stills. 32 entries, manifest SHA-256
+  `c4dbb7d33ab4469a2ed256781bfab9b8d8b7e576a1a362690aef7f675b5473c2`.
+  Entry 32 is not a file: it hashes the `capture/skip/` frames followed by
+  the `capture/watched/` frames, each in name order, so a plain
+  `sha256sum -c` reports it as missing.
+- `step3d_ui/followup_544/`: run 2, the final implementation diff, the scene
+  audit and three 544 u captures (the real message, the longest message
+  written into the label for evidence only, and the outcome after Skip).
+  19 entries, manifest SHA-256
+  `75aca04434c425df804b120958bfb1f72c87a3f50a5320ad57cb7c605fb1c17c`.
+- Each capture session's production startup saved `Match3.Progression.v2`;
+  it was deleted every time, and the 11 Editor preference values were
+  restored.
+
+**Known limitations and open gates.**
+- The 640 u outcome card still overflows at the synthetic 544 u safe area.
+  This is the existing, separately documented limitation; 3d does not change
+  it.
+- Plain Play Mode advances only while Unity is in the foreground, so the
+  captures needed the Editor in front. Nothing was changed to work around it.
+- **Pending:** the owner's personal visual acceptance, watched-versus-skipped
+  motion and timeout behaviour at real frame rates (18.6.3e), and physical S23
+  validation and mobile cost, deferred until Release E.
+- The P3 exception-message assertion improvement from 3c stays deferred.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.

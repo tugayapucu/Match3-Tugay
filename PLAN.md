@@ -1851,6 +1851,20 @@ now 919 EditMode and 575 PlayMode passes.
 See the [Phase 18 execution record](Docs/Phases/PHASE18_EXECUTION.md)
 for evidence and approval gates.
 
+**Update (2026-12-22):** 18.6.3d, the Galactic Bonus UI, is committed
+(`2375c04`) after Codex's independent approval:
+- a compact GALACTIC BONUS bar takes the bottom button row's place during a
+  celebration, with the Beam count and flat points and one Skip button;
+- the board and the top HUD stay visible, and only Skip takes input;
+- SampleScene now shows the celebration, with no feature flag;
+- below a 600 u bar, Skip narrows to the 220 u button minimum so the text fits
+  at the 544 u Compact safe area, keeping the 144 u touch target.
+
+The focused PlayMode runs passed 330 and then, after the 544 u correction, 331.
+The projected full regression is now 919 EditMode and 589 PlayMode passes
+(1,508). The owner's personal visual acceptance and the physical S23 check are
+still pending. Next is 18.6.3e, integrated celebration validation.
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.
