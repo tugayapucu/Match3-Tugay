@@ -16,7 +16,7 @@ namespace Match3.Presentation.Tests
 {
     // Uses the real scene, colliders and UI module. All input goes through queued touchscreen events;
     // neither HandlePointerDown nor Button.onClick is called directly.
-    public class SceneTouchInputTests
+    public partial class SceneTouchInputTests
     {
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
         private InputTestFixture input;
@@ -1447,6 +1447,7 @@ namespace Match3.Presentation.Tests
             var progress = bootstrap.LevelProgress;
             ReportMove(new ResolutionResult(Enumerable.Repeat(progress.GoalTileType, progress.GoalTarget)));
             Assert.That(bootstrap.LevelProgress.Status, Is.EqualTo(LevelStatus.Won));
+            yield return CompleteCelebration();
             yield return VerifyOutcomeTouch(1);
         }
 
@@ -1470,6 +1471,7 @@ namespace Match3.Presentation.Tests
             {
                 var progress = bootstrap.LevelProgress;
                 ReportMove(new ResolutionResult(Enumerable.Repeat(progress.GoalTileType, progress.GoalTarget)));
+                yield return CompleteCelebration();
                 if (index + 1 < count) Assert.That(flow.Next(), Is.True);
             }
             yield return null;
@@ -1509,10 +1511,10 @@ namespace Match3.Presentation.Tests
             yield return TapMenuPlay(Read<MainMenuView>(flow, "mainMenu"), 71);
 
             // Wins save under v2 only.
-            WinCurrentLevel();
+            yield return WinCurrentLevel();
             Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(1));
             Assert.That(flow.Next(), Is.True);
-            WinCurrentLevel();
+            yield return WinCurrentLevel();
             Assert.That(PlayerPrefs.GetInt(CampaignProgressKey), Is.EqualTo(2));
             Assert.That(flow.Next(), Is.True);
             Assert.That(flow.CurrentLevelIndex, Is.EqualTo(2));
@@ -1550,7 +1552,7 @@ namespace Match3.Presentation.Tests
             Assert.That(flow.CurrentLevelIndex, Is.EqualTo(19));
             AssertHudLevel("20", "/ 20");
 
-            WinCurrentLevel();
+            yield return WinCurrentLevel();
             yield return null;
             Assert.That(Read<TMPro.TMP_Text>(hud, "outcomeTitleText").text, Is.EqualTo("All Levels Complete"));
             Assert.That(Read<TMPro.TMP_Text>(hud, "outcomeActionText").text, Is.EqualTo("Play Again"));
@@ -1633,10 +1635,36 @@ namespace Match3.Presentation.Tests
             }
         }
 
-        private void WinCurrentLevel()
+        private IEnumerator WinCurrentLevel()
         {
             var progress = bootstrap.LevelProgress;
             ReportMove(new ResolutionResult(Enumerable.Repeat(progress.GoalTileType, progress.GoalTarget)));
+            yield return CompleteCelebration();
+        }
+
+        // The scene celebrates a win that leaves moves (or specials) to fire. Skip it as a player would, with a real
+        // touch on the real Skip button, then wait for the genuine reveal. A win with nothing to celebrate is already
+        // showing its outcome, so this does nothing then.
+        private IEnumerator CompleteCelebration(int touchId = 120)
+        {
+            if (flow.Mode != GameFlowMode.Celebrating) yield break;
+            var celebration = Read<VictoryCelebrationView>(bootstrap, "celebrationView");
+            Assert.That(celebration.IsShowing, Is.True);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var skip = Read<Button>(celebration, "skipButton");
+            Vector2 point = CenterOf(skip);
+            Assert.That(HitsAt(point).FirstOrDefault().gameObject, Is.SameAs(skip.image.gameObject));
+            QueuePress(touchId, point); yield return null; yield return null;
+            QueueRelease(touchId, point); yield return null; yield return null;
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (flow.Mode == GameFlowMode.Celebrating)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The skipped celebration did not reveal.");
+                yield return null;
+            }
+            Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
+            Assert.That(celebration.IsShowing, Is.False);
         }
 
         private void LoseCurrentLevel()
@@ -1660,6 +1688,7 @@ namespace Match3.Presentation.Tests
             else
                 for (int i = 0, moves = progress.MovesRemaining; i < moves; i++)
                     ReportMove(new ResolutionResult(Array.Empty<TileType>()));
+            yield return CompleteCelebration();
             yield return null;
             var button = Read<Button>(hud, "outcomeMenuButton");
             var primary = Read<Button>(hud, "playAgainButton");
@@ -1692,7 +1721,8 @@ namespace Match3.Presentation.Tests
         public IEnumerator OutcomeDimmer_CoversTheScreen_WhileTheCardAndButtonsStayInSafeArea(
             [Values("Won", "Lost", "AllLevelsComplete")] string outcome, [Values(false, true)] bool asymmetricSafeArea)
         {
-            string expectedTitle = ReachOutcome(outcome);
+            yield return ReachOutcome(outcome);
+            string expectedTitle = OutcomeTitle(outcome);
             var safe = hud.GetComponentInParent<SafeAreaLayout>();
             if (asymmetricSafeArea)
             {
@@ -1744,7 +1774,7 @@ namespace Match3.Presentation.Tests
         [UnityTest]
         public IEnumerator OutcomeThenMenu_HiddenCardAndDimmerDoNotInterceptMenuTouches([Values(false, true)] bool won)
         {
-            ReachOutcome(won ? "Won" : "Lost");
+            yield return ReachOutcome(won ? "Won" : "Lost");
             yield return null;
             Assert.That(flow.ReturnToMenu(), Is.True);
             yield return null;
@@ -1798,7 +1828,7 @@ namespace Match3.Presentation.Tests
                 Read<Button>(prompt, "cancelButton"), Read<Button>(prompt, "confirmButton"));
             Assert.That(flow.CancelConfirmation(), Is.True);
 
-            ReachOutcome("Won");
+            yield return ReachOutcome("Won");
             yield return null;
             AssertModalCardStyle(Read<GameObject>(hud, "outcomePanel").transform.Find("Card").gameObject,
                 Read<Button>(hud, "playAgainButton"), Read<Button>(hud, "outcomeMenuButton"));
@@ -1918,7 +1948,7 @@ namespace Match3.Presentation.Tests
             }
             else
             {
-                ReachOutcome(state);
+                yield return ReachOutcome(state);
                 card = Read<GameObject>(hud, "outcomePanel").transform.Find("Card").gameObject;
                 buttons = new[] { Read<Button>(hud, "playAgainButton"), Read<Button>(hud, "outcomeMenuButton") };
             }
@@ -1996,14 +2026,15 @@ namespace Match3.Presentation.Tests
             }
         }
 
-        // Reaches an outcome through the same resolved-move facts the controller reports; returns its title.
-        private string ReachOutcome(string outcome)
+        // Reaches an outcome through the same resolved-move facts the controller reports. Each win's celebration is
+        // skipped through the real Skip button before the next step; OutcomeTitle gives the title to expect.
+        private IEnumerator ReachOutcome(string outcome)
         {
             if (outcome == "Lost")
             {
                 for (int i = 0, moves = bootstrap.LevelProgress.MovesRemaining; i < moves; i++)
                     ReportMove(new ResolutionResult(Array.Empty<TileType>()));
-                return "Out of Moves";
+                yield break;
             }
             int count = outcome == "AllLevelsComplete"
                 ? Read<LevelCatalog>(flow, "catalog").Count - flow.CurrentLevelIndex : 1;
@@ -2011,8 +2042,14 @@ namespace Match3.Presentation.Tests
             {
                 var progress = bootstrap.LevelProgress;
                 ReportMove(new ResolutionResult(Enumerable.Repeat(progress.GoalTileType, progress.GoalTarget)));
+                yield return CompleteCelebration();
                 if (index + 1 < count) Assert.That(flow.Next(), Is.True);
             }
+        }
+
+        private static string OutcomeTitle(string outcome)
+        {
+            if (outcome == "Lost") return "Out of Moves";
             return outcome == "AllLevelsComplete" ? "All Levels Complete" : "Level Complete!";
         }
 
@@ -2334,7 +2371,7 @@ namespace Match3.Presentation.Tests
                 AssertFreshLevel(progress);
                 Assert.That(flow.CurrentLevelIndex, Is.EqualTo(expectedLevel));
                 if (caption == "Play Again") break;
-                ReachOutcome(caption == "Play" ? "Won" : "AllLevelsComplete");
+                yield return ReachOutcome(caption == "Play" ? "Won" : "AllLevelsComplete");
                 Assert.That(flow.ReturnToMenu(), Is.True);
             }
         }
@@ -2381,7 +2418,7 @@ namespace Match3.Presentation.Tests
             int id = 94;
             foreach (string outcome in new[] { "Lost", "Won", "AllLevelsComplete" })
             {
-                ReachOutcome(outcome);
+                yield return ReachOutcome(outcome);
                 yield return null;
                 CheckTouchPair(action, menu, 16f);
                 yield return TapBlockedGameplayStrip(id++);
@@ -2393,7 +2430,7 @@ namespace Match3.Presentation.Tests
                 AssertFreshLevel(before);
                 Assert.That(flow.CurrentLevelIndex, Is.EqualTo(expected));
             }
-            ReachOutcome("Won");
+            yield return ReachOutcome("Won");
             yield return null;
             yield return TouchStrip(menu, id, upper: true);
             Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.MainMenu));
@@ -2758,22 +2795,29 @@ namespace Match3.Presentation.Tests
             }
         }
 
-        private IEnumerator MakeGoalProducingTouchMove(Action whileBusy = null)
+        // The first adjacent swap on the current board that matches the goal colour; first == second when there is none.
+        private (GridPosition first, GridPosition second) FindGoalMove()
         {
             var progress = bootstrap.LevelProgress;
             var board = Read<Board>(bootstrap, "board");
             var scratch = new Board(board.Width, board.Height);
-            var goalMove = (from y in Enumerable.Range(0, board.Height)
-                            from x in Enumerable.Range(0, board.Width)
-                            let first = new GridPosition(x, y)
-                            from second in new[] { new GridPosition(x + 1, y), new GridPosition(x, y + 1) }
-                            where board.IsInBounds(second)
-                            select (first, second)).FirstOrDefault(pair =>
+            return (from y in Enumerable.Range(0, board.Height)
+                    from x in Enumerable.Range(0, board.Width)
+                    let first = new GridPosition(x, y)
+                    from second in new[] { new GridPosition(x + 1, y), new GridPosition(x, y + 1) }
+                    where board.IsInBounds(second)
+                    select (first, second)).FirstOrDefault(pair =>
             {
                 scratch.CopyTilesFrom(board);
                 scratch.TrySwapAdjacent(pair.first, pair.second);
                 return MatchFinder.FindMatches(scratch).Any(cell => scratch.GetTile(cell) == progress.GoalTileType);
             });
+        }
+
+        private IEnumerator MakeGoalProducingTouchMove(Action whileBusy = null)
+        {
+            var progress = bootstrap.LevelProgress;
+            var goalMove = FindGoalMove();
             Assert.That(goalMove.first, Is.Not.EqualTo(goalMove.second), "The starting board must offer a goal match.");
 
             int movesBefore = progress.MovesRemaining;
@@ -2849,6 +2893,7 @@ namespace Match3.Presentation.Tests
             AssertFirstRaycastHits(confirm);
             Assert.That(flow.Confirm(), Is.True);
             ReportMove(new ResolutionResult(Enumerable.Repeat(bootstrap.LevelProgress.GoalTileType, bootstrap.LevelProgress.GoalTarget)));
+            yield return CompleteCelebration();
             yield return ApplySafeArea(new Rect(0, 0, 1080, 1920));
             Assert.That(flow.Mode, Is.EqualTo(GameFlowMode.Outcome));
             var outcome = Read<Button>(hud, "playAgainButton");

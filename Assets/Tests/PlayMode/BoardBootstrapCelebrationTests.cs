@@ -10,8 +10,8 @@ using UnityEngine.TestTools;
 namespace Match3.Presentation.Tests
 {
     // Step 18.6.3c: Victory Celebration integration. The real Bootstrap owns the run, the real flow saves and reveals,
-    // and the real HUD holds the card. Only the optional celebration view is a fixture (its banner and Skip button
-    // arrive in 3d); SampleScene does not assign one, so production still shows the outcome at once.
+    // and the real HUD holds the card. Only the celebration view is a fixture (TestCelebrationView); the production
+    // scene's wiring and its banner and Skip button are covered by SceneCelebrationTests.
     public partial class BoardBootstrapTests
     {
         private VictoryCelebrationView celebrationView;
@@ -19,9 +19,7 @@ namespace Match3.Presentation.Tests
         // Without a timeout argument the production default (six seconds) applies.
         private void AssignCelebrationView(float? timeout = null)
         {
-            var viewObject = new GameObject("TestCelebrationView");
-            viewObject.transform.SetParent(bootstrapObject.transform, false);
-            celebrationView = viewObject.AddComponent<VictoryCelebrationView>();
+            celebrationView = TestCelebrationView.Create(bootstrapObject.transform).View;
             Set("celebrationView", celebrationView);
             if (timeout.HasValue)
             {

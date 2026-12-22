@@ -156,6 +156,10 @@ namespace Match3.Presentation
             // Inspector values a move would otherwise read only after input locks: fail here, before the first move.
             boardView.ValidateConfiguration(palette);
             levelHud.ValidateConfiguration();
+            if (celebrationView != null)
+            {
+                celebrationView.ValidateConfiguration();
+            }
 
             // Build and validate the new session first, so a bad setting fails before the current level is touched.
             var newProgress = new LevelProgress(definition.StartingMoveCount, definition.GoalTileType,
@@ -296,7 +300,7 @@ namespace Match3.Presentation
                 celebrationPlan = plan;
                 levelHud.HoldOutcome(true);
                 levelHud.SetRestartAvailable(false);
-                celebrationView.Show(() => SkipCelebration());
+                celebrationView.Show(plan.Conversions.Count, plan.UnconvertedMoves, () => SkipCelebration());
             }
             catch (Exception exception)
             {
