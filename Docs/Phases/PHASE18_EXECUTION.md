@@ -3382,6 +3382,144 @@ entries in total):
   validation and mobile cost, deferred until Release E.
 - The P3 exception-message assertion improvement from 3c stays deferred.
 
+### 18.6 Step 3e — Integrated celebration validation (2026-12-22)
+
+Claude ran this validation-only checkpoint in the real SampleScene. Codex
+reviewed it ("APPROVED WITH RECOMMENDATIONS", no blocking defects), and the
+coordinator technically approved the Victory Celebration. No production code,
+scene or test changed, and no automated tests were run. The owner's personal
+visual acceptance is still pending.
+
+**Method.**
+- **Setup:** Unity Editor Play Mode; Android target, Very Low quality (vSync
+  0), 1080×1920 Game view, Regular tier. Level 1 on its seeded board (goal: 25
+  Red).
+- **Fresh start for every run:** the first run of a Play Mode session starts
+  through Play from the Main Menu; later runs start through the flow's
+  `StartSession(0)`, the route Play Again uses. `Match3.Progression.v2` is
+  deleted before each run.
+- **Evidence-only conditions:**
+  - specials are written into the Core board and rendered;
+  - "typical" reaches 6 moves through 14 synthetic non-goal moves reported
+    through the real move handler;
+  - the win is a synthetic goal-completing move result through the same
+    handler, as in the 3d capture;
+  - Skip is a pointer press and release on the real Skip button through
+    `ExecuteEvents`.
+- **Scenarios:**
+  - **typical:** 5 moves left after the win and one TNT → "+5 Beams";
+  - **heavy:** 19 moves left, TNT, LightBall and Propeller → "+12 Beams ·
+    +700 points";
+  - **stress:** 19 moves left and 8 specials.
+- **15 logged runs:** 3 typical, 5 heavy, 7 stress.
+
+**How the celebration presents.**
+- Core applies every Beam conversion at once. The view then shows them one at
+  a time, `ConversionInterval` (nominally 60 ms) apart, each with its own
+  creation sound.
+- In the uncapped Editor the first activation pass started at about 0.32 s
+  (typical) and 0.74 s (heavy).
+
+**Watched versus Skip (uncapped Editor, about 900 fps).**
+
+| Scenario | Watched: win to outcome | Skip release to outcome | Winning score / bonus / final | Moves |
+|---|---|---|---|---|
+| Typical | 2.248 s | about 1 ms (1.101 → 1.102 s) | 2500 / 5400 / 7900 | 5 |
+| Heavy | 4.125 s | about 1 ms (1.101 → 1.102 s) | 2500 / 6100 / 8600 | 19 |
+
+- The ~1 ms was observed on the next sampled frame; these measurements do not
+  establish completion within the same frame.
+- **Identical in each pair:** the final board (every tile view matches Core),
+  winning score, bonus, final score and HUD values, moves, goal 25/25, saved
+  progression 1, "Level Complete!" with Next Level and Menu.
+- Across all 15 runs, the final boards and scores match within each scenario.
+
+**Controlled timing at real frame rates (approved).**
+- **Conditions:** uncaptured. `Application.targetFrameRate` was set to 60 or
+  30 temporarily, with 20 settling frames, and the measured FPS was within
+  ±10%. `captureDeltaTime` was 0, `timeScale` 1, and vSync unchanged.
+- **Automatic Skip:** read from the `CelebrationRun` instance kept from the
+  win and checked after the outcome.
+- **Cleanup:** failure-safe; it restored the target to -1 and the timeout to
+  6 s.
+
+| Run | Measured FPS | Win to outcome | Automatic Skip | Rounds / passes / budget exhausted | Longest frame |
+|---|---|---|---|---|---|
+| heavy, 6 s timeout | 60.0 | 4.622 s | no | 3 / 1 / no | 36.1 ms |
+| stress, 6 s timeout | 59.9 | 6.025 s | yes | 5 / 2 / no | 32.4 ms |
+| stress, 30 s timeout (evidence-only) | 60.0 | 6.556 s | no | 5 / 2 / no | 28.8 ms |
+| stress, 6 s timeout | 30.0 | 6.038 s | yes | 5 / 2 / no | 45.2 ms |
+| stress, 30 s timeout (evidence-only) | 30.0 | 6.700 s | no | 5 / 2 / no | 46.2 ms |
+
+- **Same results either way:** whether or not the timeout fired, every stress
+  run cleared 64 normal tiles and ended with the same final board, bonus
+  7100, final score 9600 and progression.
+- **Why capped runs take longer:** the stress celebration takes 6.03 s
+  uncapped, 6.56 s at 60 fps and 6.70 s at 30 fps. The time-based animation
+  steps are rounded to the frames available.
+- **The timeout:** it cut the capped stress runs 0.5–0.7 s early, and the
+  final refill snaps into place as the card appears. It limits presentation
+  time but is not a hard 6-second guarantee: the outcome came at 6.03–6.04 s.
+- **Decision:** the 6-second timeout and the 24-round logical budget stay.
+- **Frame times (Editor only):** uncapped, the longest frame was 16–21 ms and
+  none exceeded 50 ms; at the 30/60 fps caps the longest frame was 46 ms.
+  This does not measure device performance.
+
+**Audio.**
+- In all 15 runs, the victory sound started at the logged Outcome timestamp.
+  On Skip, the playing special-effect sound stopped.
+- **Unconfirmed Editor observation:** in the first win of one session, the
+  victory source reported not playing for about 130 ms, around a 124 ms
+  Editor frame stall, then playing again. The recordings contain no audio.
+  Neither an audible restart nor a root cause is established, and no audio
+  change is justified. It is carried into the physical S23 listening check.
+
+**Visual review (Claude's observations; personal acceptance pending).**
+- The bar and its detail line stay readable through active effects, and the
+  Beam, TNT, LightBall and Propeller effects stay distinguishable.
+- The first pass clears almost the whole board in all three scenarios, then
+  the board refills and the outcome is revealed. The score jumps to its final
+  value at the reveal.
+- **Refill through the HUD (P2, separate presentation defect):** after a
+  near-full-board clear, refill tiles start stacked above the board (up to
+  7.8 cells above it) and pass behind the translucent level, goal, moves and
+  score panels. Individual overlaps were about 84–113 ms in the uncapped runs.
+  This is existing behaviour from `BoardView`'s refill. It does not affect
+  celebration correctness and is to be addressed separately (18.6.3f).
+
+**Evidence.** `Builds/Validation/Phase18_6/step3e_validation/` (ignored):
+- `measure/`: the uncapped runs;
+- `record/`: the capture runs, about 30 fps and irregular because of capture,
+  so not timing evidence, plus the 30 s-timeout stress run;
+- `timing/`: the five controlled runs;
+- `recordings/`: four real-time MP4s (typical watched, heavy watched, heavy
+  skipped, stress timeout; real capture timestamps, no shortened pauses, no
+  audio), contact sheets, the refill crop and the driver template.
+
+17 files, manifest SHA-256
+`62e4bcebbdf05255cb0a46dd6aea3629618057e53d0c822f3b7436c5309535b0`.
+
+**Run In Background.** The saved project setting stays off and there is no
+standing exception. A session-only `Application.runInBackground` override may
+be authorised separately for functional validation when there is a concrete
+need, with failure-safe restoration and a check that the saved setting is
+still off. Timing measurements and visual recordings stay foregrounded.
+
+**Cleanup.**
+- Play Mode off; frame-rate target -1; timeout 6 s.
+- SampleScene clean; Run In Background off.
+- Progression key deleted; the 11 Editor preference values restored.
+- The repository was clean at `d879ace`.
+
+**Remaining.**
+- The owner's personal visual acceptance.
+- 18.6.3f, board refill clipping (proposal stage).
+- Physical S23 performance and listening checks (Release E).
+- The full regression: projected 919 EditMode and 589 PlayMode passes
+  (1,508) plus three expected skips. The official Release D baseline stays
+  1,398.
+- The deferred P3 exception-message improvement.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.

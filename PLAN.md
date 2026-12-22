@@ -1865,6 +1865,20 @@ The projected full regression is now 919 EditMode and 589 PlayMode passes
 (1,508). The owner's personal visual acceptance and the physical S23 check are
 still pending. Next is 18.6.3e, integrated celebration validation.
 
+**Update (2026-12-22):** 18.6.3e, integrated celebration validation, is
+technically approved after Codex's review:
+- in SampleScene, watching and Skip produced the same final board, bonus,
+  score and saved progression;
+- at real 60 and 30 fps, the 6-second timeout automatically skipped the
+  heaviest case at about 6.03 s, with the same final result as letting it run;
+- the 6-second timeout and the 24-round budget stay;
+- no production change was needed.
+
+Still open:
+- the owner's personal visual acceptance;
+- the physical S23 performance and listening checks;
+- 18.6.3f: keeping refill tiles from showing through the translucent HUD.
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.
