@@ -3666,6 +3666,213 @@ log had no exceptions and no crash signatures.
   1,398.
 - The deferred P3 exception-message improvement.
 
+### 18.6 Step 4 — Background music (2026-12-23)
+
+Background music was the final approved feature before feature freeze.
+- **4a, audition:** three original procedural demos.
+- **4b, integration:** the selected Cosmic Cruise loop, implemented by Claude.
+- **Status:** Codex's independent verdict was "APPROVED WITH RECOMMENDATIONS",
+  and the coordinator technically approved 4b. The owner accepted Cosmic Cruise
+  as the production composition. The owner's personal listening and visual
+  acceptance is still pending.
+
+**4a — Audition and selection.**
+- **The demos:** A Galactic Playground (104 BPM), B Cosmic Cruise (94 BPM) and
+  C Stardust Groove (116 BPM).
+  - Rendered offline by a deterministic, standard-library Python generator
+    (the same approach as the SFX): no samples, vocals or third-party
+    material.
+  - Each demo 27–29 s, normalised to −18.0 LUFS.
+- **Selection:** the owner chose B for long, relaxed sessions. A and C are kept
+  as candidates for possible future menus, events or modes; nothing uses them.
+- **Archive:** `Docs/Audio/Music/`, commit `5686b66`: the original WAVs, MP3
+  listening copies, both generators, metrics and `MANIFEST.sha256`.
+  - It sits outside `Assets`, so nothing reaches the build.
+  - A folder-only `.gitattributes` keeps text provenance files LF on every
+    checkout, so their LF hashes hold. A clean clone made with
+    `core.autocrlf=true` verified all 12 entries.
+
+**The production loop.**
+- **Source:** `GenerateCosmicCruiseLoop.py` extends B to 32 bars at 94 BPM:
+  81.702 s, 3,921,702 frames, 48 kHz, 16-bit stereo, SHA-256 `3d82d3e7…`.
+- **Form:** theme, answer, a sparser bridge, theme return.
+- **Seamless loop:** every event is rendered once and also placed one loop
+  earlier and later, so reverb and echo tails wrap; there is no fade. Offline,
+  the 8 s after the loop end match the loop start exactly, and the 4 s before
+  the loop start match the loop end within 1 LSB.
+- **Asset:** `Assets/Audio/Music/cosmic-cruise-loop.wav`.
+  - Imported as Streaming, Vorbis quality 0.5, preserved sample rate, Preload
+    off, stereo, with no Android override (Android inherits these settings).
+  - Imported size: 1,467,328 bytes. This is an Editor import measurement
+    with Android active, not the final Android package contribution, which is
+    not yet measured. For comparison, quality 0.6 imported at 1.69 MB, 0.7 at
+    1.90 MB and 1.0 at 3.89 MB.
+
+**Preferences.**
+- **One-time setup:** `SoundPreference.InitializeFrom` gives Music its own key,
+  `Match3.MusicMuted.v1`, set up once from Sound:
+  - fresh installation, or Sound On: Music On;
+  - Sound Off: Music Off;
+  - a valid saved Music value (0 or 1) is kept.
+- **Invalid values:**
+  - an invalid Music value, or a non-integer one, counts as missing: it is set
+    up from Sound and overwritten;
+  - an invalid Sound value keeps its existing meaning (On) and is never
+    rewritten.
+- **Independence:** the result is always saved, so afterwards the two settings
+  are independent.
+- **Unchanged keys:** the Sound key, the progression keys and `SaveMuted` are
+  unchanged.
+
+**GameMusic.**
+- **The source:** one looping 2D AudioSource on the existing audio owner,
+  `GameRoot`: gain 0.35, priority 0, Play On Awake off.
+- **When music starts:** music is set up and may start only in
+  `Initialize`. Production calls it from `Start`; tests call it from
+  `sceneLoaded` with isolated keys, before `Start` runs. This addresses Codex's
+  P2 finding on test isolation.
+- **Runtime checks:** on enable, `GameMusic` checks that a music source and a
+  clip are assigned, and that the source holds no other clip. A readiness flag,
+  set only after those checks pass while enabled, means a disabled or
+  misconfigured component cannot set itself up or play.
+- **Not checked at runtime:** `GameMusic` does not check whether its source is
+  also used by `GameSoundEffects`. The production-scene test checks that
+  SampleScene has exactly three distinct AudioSources (special, shared and
+  music) and that only the music loops.
+- **Mute and lifecycle:**
+  - mute pauses only the music; unmute resumes it, or starts it the first
+    time;
+  - disabling pauses it and re-enabling resumes it.
+- **Continuity:** the flow never calls it, so navigation, outcomes, Settings
+  and celebration Skip never restart it. There is no `DontDestroyOnLoad` or
+  singleton.
+
+**GameSoundEffects.**
+- **Removed:** Sound mute no longer touches `AudioListener.volume`, and the
+  stored previous volume is gone.
+- **Kept:**
+  - the gating;
+  - stopping both sources on mute;
+  - the lifecycle guard (renamed `canPlay` from `ownsListener`);
+  - the source arbitration;
+  - the temporary suppression;
+  - the victory sound at the reveal.
+
+**Settings.** A Music row directly under Sound, using the same button style.
+- **Card heights:** 596 (Main Menu) and 752 (gameplay).
+- **Labels:** "Music: On" or "Music: Off" from the actual state.
+- **The toggle:** it plays the usual tick, which follows the Sound setting.
+
+**Decoded playback (Codex P1).** `GetData` is not used on the Streaming clip.
+- **Import checks (EditMode):** the source hash, the WAV header (PCM, 2
+  channels, 48 kHz, 16-bit, 3,921,702 frames), the importer settings and the
+  clip properties.
+- **Real playback measurement:** a temporary harness recorded the final
+  AudioListener output for 88 s during Editor Play Mode, with only the music
+  playing.
+  - **Validity:** a capture counted only with Unity focused throughout and no
+    silent callback. The first attempt lost focus, was detected and was
+    rejected.
+  - **Result:** the valid capture aligns with the reference one DSP block
+    after the logged position, with a fitted gain of 0.35059. The decode error
+    is −30.1 dB relative to the signal, and there are no silent runs.
+  - **Output peak:** 0.17337 FS, which is 0.4953 FS at unity gain (source
+    0.4924).
+  - **Loop boundary:** the capture covers the whole loop and crosses its
+    boundary once. Near the wrap, the decode error (0.00126 FS RMS) and the
+    sample step (0.0021 FS) are within the file's normal range.
+  - **Harness removed:** the harness was removed afterwards.
+
+**Headroom.**
+- **Combined bound:** the SFX budget of 0.592133 FS plus the measured output
+  peak of 0.1733658 FS gives **0.765499 FS** at gain 0.35, within the 0.80
+  target with 0.0345 to spare. Codex verified this value independently.
+  - The output peak already includes the source gain, because it was measured
+    after the source volume.
+  - Equivalently, the decoded peak of about 0.4953 FS at unity gain is below
+    the 0.5939 FS limit for gain 0.35.
+- **Repeated loop:** offline, two back-to-back passes of the loop are
+  bit-identical. The continuous render matches the loop start for 8 s past the
+  end, and the loop end within 1 LSB for 4 s before the start. In real decoded
+  playback, the boundary was crossed with no gap or step outside the normal
+  range.
+- **Decision:** gain 0.35 stays. No compressor, limiter or ducking.
+- **No speaker claim:** phone-speaker balance is not established by Editor
+  measurement.
+
+**Tests.**
+- **EditMode, 34/34:** `SoundPreferenceTests` 14 (10 new), `MusicImportTests` 3
+  (new), `SfxImportTests` 17.
+  - The original 2026-12-22 run survives only as its MCP job summary (34/34,
+    no failures). Its result XML was overwritten by the later PlayMode run
+    (Codex P2).
+  - One authorized focused repeat on 2026-12-23 passed 34/34, with 0 failures
+    and 0 skips.
+  - Its XML, log slice and tested-source hashes are in
+    `tests/editmode_repeat/`. `SfxImportTests` and the SFX assets equal HEAD.
+- **PlayMode, 345/345** (101.8 s, Unity focused):
+  - BoardBootstrap 143, BoardViewResolution 56, CelebrationResolution 11;
+  - CompactHudView 10, RegularHudView 11, TallHudView 7;
+  - GameMusic 5 (new), GameSoundEffects 14, SceneTouchInput 88 (4 new).
+- **Restart WatchList:** all four cases passed at positions 274–275 and
+  311–312, so the `ba282de` trigger did not fire.
+- **Changed listener checks:** assertions that expected Sound mute to silence
+  the listener now check that the listener is never changed. Their mute, stop
+  and lifecycle checks are kept.
+- **Scene geometry:** the Settings check covers the Music row in eight
+  distinct Compact, Regular and Tall safe areas, across nine layout
+  applications. The final, repeated Compact layout checks the change back from
+  Tall.
+  - The card stays inside the safe area; for example, in Compact 1080×1200 the
+    gameplay card spans y 224–976.
+  - Every hit target is 480×144, or 432×144 when the safe area is 544 wide.
+- **Projected full regression:** 932 EditMode and 599 PlayMode passes (1,531)
+  plus three expected skips. The official Release D baseline stays 1,398.
+
+**Real Unity evidence** (Unity focused):
+- the menu toggles change only their own setting; Music Off pauses at a sample
+  and Music On resumes from it;
+- the music played without a restart through Play, gameplay Settings, a lost
+  level and Retry, a win with the real Skip (SFX suppressed, music playing),
+  Next Level and Main Menu;
+- screenshots of Main Menu Settings in Regular, Compact and Tall, and of
+  gameplay Settings in Regular and Compact.
+
+**Privacy (local draft only).** `Docs/Release/PrivacyPolicy/index.html` now
+describes:
+- the separate Music setting;
+- its automatic first save (Off if Sound is Off, otherwise On, unless a valid
+  choice exists);
+- the two settings' independence;
+- older versions having only Sound;
+- backup and restore;
+- both retention references.
+
+Not published. No Data Safety decision was made.
+
+**Evidence.** `Builds/Validation/Phase18_6/`:
+- `step4a_music_audition/`;
+- `step4b_cosmic_cruise_loop/`, manifest `ba342bd9…`;
+- `step4b_integration/`: 38 files, manifest SHA-256
+  `27676b09e987f1a648f6f635c9fc27b8f62d7499e808db7748e00969c0f3e1bb`.
+  - The original 34-entry manifest (`42e299e9…3400db`) is kept unchanged as
+    `MANIFEST-original-34.sha256`.
+  - The new entries are the EditMode repeat and the updated README.
+
+**Remaining.**
+- The owner's personal listening and visual acceptance (not yet given), then
+  the approved commits.
+- **Release E, physical S23:**
+  - the loop seam;
+  - the music and SFX balance on phone speakers;
+  - mute combinations;
+  - pause and resume after Home, the lock screen and the notification shade;
+  - the victory sound and the earlier unconfirmed Editor interruption;
+  - streaming decode cost;
+  - the stencil and batching checks.
+- **Phase 19 profiling:** the packaged size.
+- Publishing the privacy update.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.

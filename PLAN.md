@@ -1899,6 +1899,30 @@ Still open:
 
 Next is 18.6.4a, the background music audition.
 
+**Update (2026-12-23):** background music, the final feature before feature
+freeze.
+- **18.6.4a:** three original procedural demos were auditioned. The owner chose
+  B, Cosmic Cruise; A and C are archived as unused candidates in
+  `Docs/Audio/Music` (commit `5686b66`).
+- **18.6.4b:** the integration is technically approved after Codex's review:
+  - an 81.7 s seamless loop, streamed as Vorbis (1,467,328 bytes in the Editor
+    import; the Android package contribution is not yet measured);
+  - one looping music source at gain 0.35, playing continuously through the
+    menu and gameplay;
+  - a separate Music setting, set up once from Sound;
+  - Sound mute is SFX-only;
+  - a Music row in Settings;
+  - measured real playback gives a combined peak bound of 0.765499 FS.
+
+The projected full regression is now 932 EditMode and 599 PlayMode passes
+(1,531).
+
+Still open:
+- the owner's personal listening and visual acceptance;
+- publishing the privacy update;
+- the physical S23 listening, pause and resume, stencil and performance
+  checks.
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.

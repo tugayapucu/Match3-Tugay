@@ -57,7 +57,14 @@ python -B Docs/Audio/Music/generate_music_audition.py --output <new directory>
 
 Compare the WAV hashes with `MANIFEST.sha256`.
 
-## Cosmic Cruise production loop (Step 18.6.4b, pending final acceptance)
+## Cosmic Cruise production loop (Step 18.6.4b)
+
+The owner accepted this composition on 2026-12-23.
+- **Location:** the loop is imported as `Assets/Audio/Music/cosmic-cruise-loop.wav`.
+- **Import:** Streaming, Vorbis quality 0.5, preserved sample rate, Preload Audio Data off, stereo, with no Android
+  override.
+- **Imported size:** 1,467,328 bytes in the Editor. Packaged size is not yet measured.
+- **Gain:** the game plays it at 0.35.
 
 `GenerateCosmicCruiseLoop.py` extends demo B into a 32-bar loop at 94 BPM: 3,921,702 frames,
 81.702 s.
