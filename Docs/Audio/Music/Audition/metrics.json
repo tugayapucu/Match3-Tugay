@@ -1,0 +1,183 @@
+{
+  "target_lufs": -18.0,
+  "python": "3.12.10",
+  "demos": [
+    {
+      "key": "A",
+      "title": "Galactic Playground",
+      "file": "A_galactic_playground.wav",
+      "sha256": "049f770f8c9df573114a43d01be56285c483c6a48336fb9fe5fce80bf5e3ca9d",
+      "tempo_bpm": 104,
+      "musical_key": "D major",
+      "bars": 12,
+      "duration_s": 29.292,
+      "frames": 1406031,
+      "format": "PCM 16-bit, 48000 Hz, stereo",
+      "seed": 46401,
+      "integrated_lufs": -18.0,
+      "sample_peak_dbfs": -4.7,
+      "rms_dbfs": -20.37,
+      "clipped_samples": 0,
+      "lr_correlation": 0.763,
+      "hf_above_5k_db": -31.7,
+      "stems": {
+        "bass": {
+          "target_lufs": -24.0,
+          "gain_db": -4.88,
+          "relative_to_mix_lu": -6.45
+        },
+        "drums": {
+          "target_lufs": -26.0,
+          "gain_db": -4.26,
+          "relative_to_mix_lu": -8.45
+        },
+        "keys": {
+          "target_lufs": -23.5,
+          "gain_db": 3.8,
+          "relative_to_mix_lu": -5.95
+        },
+        "lead": {
+          "target_lufs": -21.0,
+          "gain_db": -6.23,
+          "relative_to_mix_lu": -3.45
+        },
+        "pad": {
+          "target_lufs": -26.0,
+          "gain_db": -7.84,
+          "relative_to_mix_lu": -8.45
+        },
+        "sparkle": {
+          "target_lufs": -31.0,
+          "gain_db": -2.12,
+          "relative_to_mix_lu": -13.45
+        }
+      },
+      "effects": {
+        "rt60": 1.6,
+        "predelay": 0.02,
+        "damp": 4500,
+        "delay_beats": 0.75,
+        "fb": 0.32,
+        "dly_lp": 3000
+      }
+    },
+    {
+      "key": "B",
+      "title": "Cosmic Cruise",
+      "file": "B_cosmic_cruise.wav",
+      "sha256": "dec40eec8b684bb92e81cf29de072c6c95398192f48203c9367fbb70e5b2ea32",
+      "tempo_bpm": 94,
+      "musical_key": "F major (Lydian colour)",
+      "bars": 10,
+      "duration_s": 28.532,
+      "frames": 1369532,
+      "format": "PCM 16-bit, 48000 Hz, stereo",
+      "seed": 46402,
+      "integrated_lufs": -18.0,
+      "sample_peak_dbfs": -6.12,
+      "rms_dbfs": -20.53,
+      "clipped_samples": 0,
+      "lr_correlation": 0.59,
+      "hf_above_5k_db": -36.1,
+      "stems": {
+        "bass": {
+          "target_lufs": -25.0,
+          "gain_db": -7.94,
+          "relative_to_mix_lu": -7.36
+        },
+        "drums": {
+          "target_lufs": -31.0,
+          "gain_db": -6.64,
+          "relative_to_mix_lu": -13.36
+        },
+        "keys": {
+          "target_lufs": -25.0,
+          "gain_db": -3.12,
+          "relative_to_mix_lu": -7.36
+        },
+        "lead": {
+          "target_lufs": -22.0,
+          "gain_db": -10.14,
+          "relative_to_mix_lu": -4.36
+        },
+        "pad": {
+          "target_lufs": -22.5,
+          "gain_db": -3.41,
+          "relative_to_mix_lu": -4.86
+        },
+        "sparkle": {
+          "target_lufs": -29.0,
+          "gain_db": 1.31,
+          "relative_to_mix_lu": -11.36
+        }
+      },
+      "effects": {
+        "rt60": 2.6,
+        "predelay": 0.03,
+        "damp": 3800,
+        "delay_beats": 0.75,
+        "fb": 0.38,
+        "dly_lp": 2500
+      }
+    },
+    {
+      "key": "C",
+      "title": "Stardust Groove",
+      "file": "C_stardust_groove.wav",
+      "sha256": "7f693064f6d93fb71b79e90dcbe0370ee93855b2e86fad4fdac803328dbdcd19",
+      "tempo_bpm": 116,
+      "musical_key": "D Dorian",
+      "bars": 12,
+      "duration_s": 27.028,
+      "frames": 1297324,
+      "format": "PCM 16-bit, 48000 Hz, stereo",
+      "seed": 46403,
+      "integrated_lufs": -18.0,
+      "sample_peak_dbfs": -2.51,
+      "rms_dbfs": -20.16,
+      "clipped_samples": 0,
+      "lr_correlation": 0.928,
+      "hf_above_5k_db": -30.3,
+      "stems": {
+        "bass": {
+          "target_lufs": -22.0,
+          "gain_db": -0.48,
+          "relative_to_mix_lu": -4.5
+        },
+        "drums": {
+          "target_lufs": -24.5,
+          "gain_db": -2.27,
+          "relative_to_mix_lu": -7.0
+        },
+        "keys": {
+          "target_lufs": -24.5,
+          "gain_db": 12.81,
+          "relative_to_mix_lu": -7.0
+        },
+        "lead": {
+          "target_lufs": -22.0,
+          "gain_db": -1.49,
+          "relative_to_mix_lu": -4.5
+        },
+        "pad": {
+          "target_lufs": -28.0,
+          "gain_db": -6.16,
+          "relative_to_mix_lu": -10.5
+        },
+        "sparkle": {
+          "target_lufs": -31.0,
+          "gain_db": -3.0,
+          "relative_to_mix_lu": -13.5
+        }
+      },
+      "effects": {
+        "rt60": 1.2,
+        "predelay": 0.015,
+        "damp": 5000,
+        "delay_beats": 0.75,
+        "fb": 0.28,
+        "dly_lp": 3200
+      }
+    }
+  ]
+}

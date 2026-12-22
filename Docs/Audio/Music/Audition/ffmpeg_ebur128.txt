@@ -1,0 +1,60 @@
+== A_galactic_playground.wav
+[Parsed_ebur128_0 @ 000001f64aef8200] Summary:
+
+  Integrated loudness:
+    I:         -18.0 LUFS
+    Threshold: -28.2 LUFS
+
+  Loudness range:
+    LRA:         4.8 LU
+    Threshold: -37.9 LUFS
+    LRA low:   -21.8 LUFS
+    LRA high:  -17.0 LUFS
+
+  True peak:
+    Peak:       -4.7 dBFS
+[out#0/null @ 000001f649431b00] video:0KiB audio:5492KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:29.29 bitrate=N/A speed= 566x elapsed=0:00:00.05    
+[Parsed_astats_0 @ 000001f35dc0bfc0] Peak level dB: -4.699898
+[Parsed_astats_0 @ 000001f35dc0bfc0] RMS level dB: -20.370160
+[Parsed_astats_0 @ 000001f35dc0bfc0] Number of samples: 1406031
+== B_cosmic_cruise.wav
+[Parsed_ebur128_0 @ 00000295a8768200] Summary:
+
+  Integrated loudness:
+    I:         -18.0 LUFS
+    Threshold: -28.3 LUFS
+
+  Loudness range:
+    LRA:         1.8 LU
+    Threshold: -38.1 LUFS
+    LRA low:   -18.9 LUFS
+    LRA high:  -17.1 LUFS
+
+  True peak:
+    Peak:       -6.1 dBFS
+[out#0/null @ 00000295a6802080] video:0KiB audio:5350KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:28.53 bitrate=N/A speed= 572x elapsed=0:00:00.04    
+[Parsed_astats_0 @ 000002416e33c380] Peak level dB: -6.118433
+[Parsed_astats_0 @ 000002416e33c380] RMS level dB: -20.531467
+[Parsed_astats_0 @ 000002416e33c380] Number of samples: 1369532
+== C_stardust_groove.wav
+[Parsed_ebur128_0 @ 0000020bd362e1c0] Summary:
+
+  Integrated loudness:
+    I:         -18.0 LUFS
+    Threshold: -28.2 LUFS
+
+  Loudness range:
+    LRA:         1.6 LU
+    Threshold: -38.0 LUFS
+    LRA low:   -19.0 LUFS
+    LRA high:  -17.5 LUFS
+
+  True peak:
+    Peak:       -2.5 dBFS
+[out#0/null @ 0000020bd3642cc0] video:0KiB audio:5068KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:27.02 bitrate=N/A speed= 555x elapsed=0:00:00.04    
+[Parsed_astats_0 @ 0000025dad9e81c0] Peak level dB: -2.505581
+[Parsed_astats_0 @ 0000025dad9e81c0] RMS level dB: -20.158736
+[Parsed_astats_0 @ 0000025dad9e81c0] Number of samples: 1297324

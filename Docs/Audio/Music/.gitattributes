@@ -1,0 +1,10 @@
+# Music archive only. Text provenance files are hashed as canonical LF bytes in MANIFEST.sha256,
+# so they stay LF on every checkout regardless of core.autocrlf. Audio is hashed byte for byte.
+.gitattributes text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.sha256 text eol=lf
+*.wav binary
+*.mp3 binary
