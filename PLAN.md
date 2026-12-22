@@ -1879,6 +1879,26 @@ Still open:
 - the physical S23 performance and listening checks;
 - 18.6.3f: keeping refill tiles from showing through the translucent HUD.
 
+**Update (2026-12-22):** 18.6.3f, board refill clipping, is technically
+approved after Codex's review:
+- one permanent SpriteMask covers exactly the visible 8.4 × 8.4 board panel,
+  and only the tiles themselves are clipped;
+- refill tiles no longer show through the HUD, in ordinary play or in the
+  celebration;
+- the selection visuals and all special effects are unchanged;
+- one new structural PlayMode test; no production C# changed.
+
+In the Editor, draw calls fell from 88 to 32 and SetPass calls rose from 20
+to 27. That is not a mobile performance claim, and the real cost moves to
+Phase 19 profiling. The projected full regression is now 919 EditMode and 590
+PlayMode passes (1,509).
+
+Still open:
+- the owner's personal visual acceptance;
+- the physical S23 stencil, performance and listening checks.
+
+Next is 18.6.4a, the background music audition.
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.

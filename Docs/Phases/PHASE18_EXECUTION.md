@@ -3432,6 +3432,10 @@ visual acceptance is still pending.
 - **Identical in each pair:** the final board (every tile view matches Core),
   winning score, bonus, final score and HUD values, moves, goal 25/25, saved
   progression 1, "Level Complete!" with Next Level and Menu.
+  - *Correction (recorded with Step 3f):* HUD equality between watched and
+    skipped was directly established for heavy only. The typical skipped
+    run's HUD readback was not recorded. Board, score, moves and goal
+    equality remains established for both scenarios.
 - Across all 15 runs, the final boards and scores match within each scenario.
 
 **Controlled timing at real frame rates (approved).**
@@ -3517,6 +3521,148 @@ still off. Timing measurements and visual recordings stay foregrounded.
 - Physical S23 performance and listening checks (Release E).
 - The full regression: projected 919 EditMode and 589 PlayMode passes
   (1,508) plus three expected skips. The official Release D baseline stays
+  1,398.
+- The deferred P3 exception-message improvement.
+
+### 18.6 Step 3f — Board refill clipping (2026-12-22)
+
+Claude implemented this step. Codex reviewed it independently ("APPROVED WITH
+RECOMMENDATIONS"), and the coordinator technically approved it. No production
+C#, Renderer2D, Project Settings or package changed. The owner's personal
+visual acceptance is still pending.
+
+**Problem.** After a large clear, `BoardView` stacks refill tiles above their
+column. They passed behind the translucent HUD panels (the 3e P2 finding) in
+the celebration and in ordinary play.
+
+**Change: one permanent board-area SpriteMask.**
+- `GameRoot/BoardClip`: placed right after `BoardPanel`, local position 0,
+  scale 8.4 × 8.4. Its SpriteMask uses Sprite mask source, alpha cutoff 0.2
+  and no custom sorting range. Nothing scripts it.
+- `Assets/Art/Board/BoardClipMask.png`: a 4×4 white sprite, PPU 4 (1 world
+  unit), FullRect, Point filter, Clamp, no mipmaps, uncompressed.
+- **Geometry:** world bounds centred at (0,0), the grid's centre, and exactly
+  8.4 × 8.4 units. That is the visible panel, not the 11.4-unit panel sprite
+  that includes its shadow. `BoardCameraFitter` moves only the camera, so the
+  same geometry fits every tier.
+- `Tile.prefab`: only the root Tile SpriteRenderer changed, from None to
+  VisibleInsideMask.
+- **Stays None (unclipped):** SelectionHighlight, SelectionUnderlay,
+  BoardPanel and every pooled effect renderer: pulses, Beam, Nova and Spectrum
+  lines, Wisp flyers and trails, and sparks.
+- **Why it is safe at the edges:** the largest effect pop is 1.2× (a half-size
+  of 0.6 cell), inside the panel's 0.7-cell margin, so edge tiles are not cut.
+- **Scene save drift:** Unity's save also rewrote three unrelated documents
+  (two TMP colour caches and one prefab instance's layout overrides). It was
+  discarded: the scene was rebuilt in HEAD's order with only the three new
+  documents and `GameRoot`'s child entry.
+
+**Test.** `SceneTouchInputBoardClipTests.cs` adds one production-scene
+PlayMode test, `BoardClip_OneMaskCoversTheVisiblePanel_AndClipsOnlyTheTiles`.
+It checks:
+- exactly one SpriteMask, enabled, with a sprite and no custom range;
+- its world centre and its 8.4 × 8.4 size, derived from the board's own
+  cells;
+- all 64 root tile renderers use VisibleInsideMask, and their highlight and
+  underlay are None;
+- after building the effect pool, every other sprite, line, trail and
+  particle renderer in the scene, including inactive pooled ones, is None.
+
+**Focused run.** 179 passed, 0 failed, 0 skipped (42.6 s, Unity focused):
+BoardViewResolution 56, CelebrationResolution 11, SceneTouchInput 84 (83 + 1
+new), CompactHudView 10, RegularHudView 11, TallHudView 7. All four Restart
+WatchList cases passed, so the `ba282de` comparison trigger did not fire. The
+log had no exceptions and no crash signatures.
+
+**Rendering cost (Editor only).**
+- **Conditions:** the same Editor session, Unity focused, a fresh Play Mode
+  for each state, a settled level-1 board at Regular, Very Low quality,
+  vSync 0. For "before", the HEAD scene and prefab were restored temporarily
+  and then the 3f files were put back byte for byte. Five identical readings
+  per state.
+
+| State | Draw calls | SetPass | SRP Batcher draws | Dynamic batches (draws inside) | Active SpriteRenderers |
+|---|---|---|---|---|---|
+| Before (HEAD) | 88 | 20 | 65 | 0 (0) | 65 |
+| After (mask) | 32 | 27 | 1 | 5 (63) | 65 |
+
+- **Interpretation:** masked sprites leave the SRP Batcher and are batched by
+  the 2D renderer instead. That saves 56 draw calls and costs 7 SetPass calls.
+- **No total-batches figure:** `UnityStats` in this version does not expose
+  one.
+- **No mobile claim:** this does not show that mobile rendering performance
+  improved. The real CPU/GPU cost is a Phase 19 profiling item.
+- **Decision:** the permanent mask stays. Temporary refill-only masking or
+  other rendering optimisation needs a demonstrated performance problem first.
+
+**Frame Debugger limits.**
+- **Comparison:** the masked board against the same session with tiles set to
+  None and the mask disabled at runtime. Masking added two Renderer2D
+  `RenderLoop.Draw` events (32 vs 30).
+- **Why the runtime toggle is not the comparison:** switching back at runtime
+  did not restore SRP batching, so the matched HEAD/3f pair above is the
+  comparison of record.
+- **Stale fields:** the per-event shader and batch-break fields read by script
+  were stale (all reported UI/Default) and are not used as evidence. Only
+  event names and counts are.
+
+**Pixel and motion evidence.**
+- **Method:** changed pixels in each frame against that sequence's first
+  frame. A pixel counts as changed when its summed RGB difference exceeds 48.
+  Measured in the HUD rect and in the gap between the HUD and the board.
+- **Ordinary refill:** a Beam + Beam swap through the real pointer handlers,
+  clearing a column and a row.
+  - HUD: before 13,023, 5,368 and 14,676 changed pixels in the refill frames.
+  - Gap: before up to 64,222.
+  - After: zero pixels over the threshold in both regions during the refill.
+- **Heavy celebration refill:** the 3e recording serves as "before".
+  - HUD: before 134,385, 81,588 and 7,592.
+  - Gap: before up to 70,436.
+  - After: zero pixels over the threshold in both regions during the refill.
+- **Remaining changes are expected and present before and after:**
+  - the HUD text update (9,102 pixels both times);
+  - the outcome dimmer (297,212 pixels both times);
+  - effect glow reaching the HUD, at comparable levels (heavy: 177–515
+    pixels after, 178–515 before).
+- **Edge entry:** tiles enter progressively at the panel's top edge, part
+  visible at first, with no popping. Seen at Regular, in the heavy
+  celebration and in a Compact mid-refill capture. The Compact capture used a
+  simulated 1080×1200 SafeArea inside a 1080×1920 Game view.
+- **Selection:** a selected corner tile (0,7) is genuinely pixel-identical
+  before and after (0 of 90,000 pixels changed), so its bracket and underlay
+  are intact.
+- **Effects:** Beam, Nova, Spectrum, the Wisp flight and trail, and the
+  impact rings look the same before and after at matching frames.
+
+**Evidence.** `Builds/Validation/Phase18_6/step3f_clip/` (ignored):
+- `source/`: the tracked diff and the new files as tested;
+- `tests/`: the focused results XML and log slice;
+- `before/`, `after/`: the driver logs;
+- `matched/`: the metric pair of record;
+- `framedebugger/`;
+- `visual/`: real-time MP4s (no audio), contact sheets, the pixel script and
+  its output, and the selection, effects and Compact stills.
+
+30 files, manifest SHA-256
+`a87395ca555e0f9c910ea2debf68c3ed284ebe4d9bc5482c89227da6d582bb1a`.
+
+**Cleanup.**
+- Play Mode off; Frame Debugger disabled and its window closed;
+  frame-rate target -1.
+- SampleScene and Tile.prefab equal to the committed candidate.
+- Progression key deleted; the 11 Editor preference values restored.
+- Run In Background off.
+
+**Remaining.**
+- The owner's personal visual acceptance.
+- **Physical S23:** a stencil-rendering check, plus the earlier performance
+  and listening checks.
+- **Phase 19 profiling:** the batching change and its real CPU/GPU cost.
+- **Legacy Wisp flyer:** `SpecialEffectFeedback.CreateFlyer` runs only when
+  the effect pool is absent. It does not copy the mask setting, and the test
+  does not exercise it. Its default of None is the intended value.
+- **The full regression:** projected 919 EditMode and 590 PlayMode passes
+  (1,509) plus three expected skips. The official Release D baseline stays
   1,398.
 - The deferred P3 exception-message improvement.
 
