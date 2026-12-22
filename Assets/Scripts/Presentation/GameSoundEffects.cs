@@ -39,12 +39,12 @@ namespace Match3.Presentation
         private SoundPreference preference;
         // Test fixtures can observe commands without an audio device. A null clip means stop.
         private Action<AudioSource, AudioClip> playbackOverride = null;
-        private bool ownsListener;
-        private float previousListenerVolume;
+        // Set only after a valid configuration while enabled; without it no request plays.
+        private bool canPlay;
 
         public bool IsMuted { get; private set; }
         // Temporary and never saved: set while a skipped Victory Celebration finishes, so its sounds stop and later
-        // requests are dropped. The saved mute, IsMuted and the AudioListener volume are untouched.
+        // requests are dropped. The saved mute and IsMuted are untouched, and background music is never affected.
         public bool IsSuppressed { get; private set; }
 
         private void OnEnable()
@@ -53,34 +53,22 @@ namespace Match3.Presentation
             ConfigureSource(specialSource, SpecialGain);
             ConfigureSource(sharedSource, SharedGain);
             preference ??= new SoundPreference();
-
-            previousListenerVolume = AudioListener.volume;
             IsMuted = preference.LoadMuted();
-            if (IsMuted)
-                AudioListener.volume = 0f;
-
-            ownsListener = true;
+            canPlay = true;
         }
 
         private void OnDisable()
         {
-            if (!ownsListener)
+            if (!canPlay)
                 return;
 
-            ownsListener = false;
-            try
-            {
-                StopBoth();
-            }
-            finally
-            {
-                AudioListener.volume = previousListenerVolume;
-            }
+            canPlay = false;
+            StopBoth();
         }
 
         public void RequestSpecial(TileType type)
         {
-            if (!ownsListener || IsMuted || IsSuppressed)
+            if (!canPlay || IsMuted || IsSuppressed)
                 return;
 
             AudioClip clip = type switch
@@ -96,7 +84,7 @@ namespace Match3.Presentation
 
         public void Request(SharedCue cue)
         {
-            if (!ownsListener || IsMuted || IsSuppressed)
+            if (!canPlay || IsMuted || IsSuppressed)
                 return;
 
             AudioClip clip = cue switch
@@ -127,14 +115,14 @@ namespace Match3.Presentation
             ReplaceSessionPlayback(button);
         }
 
+        // Sound Off silences only these two effect sources; music and the global listener volume are never touched.
         public void SetMuted(bool muted)
         {
-            if (!ownsListener || IsMuted == muted)
+            if (!canPlay || IsMuted == muted)
                 return;
 
             preference.SaveMuted(muted);
             IsMuted = muted;
-            AudioListener.volume = muted ? 0f : previousListenerVolume;
             if (muted)
                 StopBoth();
         }
@@ -145,13 +133,13 @@ namespace Match3.Presentation
                 return;
 
             IsSuppressed = suppressed;
-            if (suppressed && ownsListener)
+            if (suppressed && canPlay)
                 StopBoth();
         }
 
         private void ReplaceSessionPlayback(AudioClip clip)
         {
-            if (!ownsListener || IsMuted || IsSuppressed)
+            if (!canPlay || IsMuted || IsSuppressed)
                 return;
 
             StopBoth();

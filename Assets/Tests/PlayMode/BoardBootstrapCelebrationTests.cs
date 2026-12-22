@@ -307,7 +307,7 @@ namespace Match3.Presentation.Tests
             Assert.That(audio.Owner.IsMuted, Is.EqualTo(muted));
             if (muted)
             {
-                Assert.That(AudioListener.volume, Is.Zero);
+                Assert.That(AudioListener.volume, Is.EqualTo(audio.ListenerVolume), "Sound Off is SFX-only.");
                 Assert.That(CountOf(command => !command.StartsWith("stop-"), audio.Commands), Is.Zero, "Muted plays nothing.");
             }
             else

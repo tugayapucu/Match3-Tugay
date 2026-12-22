@@ -19,6 +19,8 @@ namespace Match3.Presentation
         [SerializeField] private MainMenuView mainMenu;
         [SerializeField] private ConfirmationView confirmation;
         [SerializeField] private SettingsView settings;
+        // Optional, like Bootstrap's sound effects: without it the Settings Music control is shown unavailable.
+        [SerializeField] private GameMusic music;
 
         private ProgressionStore store;
         private LevelStatus outcome;
@@ -87,7 +89,7 @@ namespace Match3.Presentation
             hud.Initialize(() => Restart(), HandleOutcomeAction, () => ReturnToMenu(), () => OpenSettings());
             mainMenu.Initialize(() => Play(), () => OpenPrivacyPolicy(), () => OpenSettings());
             confirmation.Initialize(() => Confirm(), () => CancelConfirmation());
-            settings.Initialize(ToggleSound, LeaveFromSettings, () => CloseSettings());
+            settings.Initialize(ToggleSound, ToggleMusic, LeaveFromSettings, () => CloseSettings());
             confirmation.Hide();
             settings.Hide();
             bootstrap.SetInputAvailable(false);
@@ -131,7 +133,8 @@ namespace Match3.Presentation
             }
             else mainMenu.SetControlsVisible(false);
             var sound = bootstrap.SoundEffects;
-            settings.Show(fromGameplay, sound && sound.isActiveAndEnabled ? sound.IsMuted : (bool?)null);
+            settings.Show(fromGameplay, sound && sound.isActiveAndEnabled ? sound.IsMuted : (bool?)null,
+                MusicAvailable ? music.IsMuted : (bool?)null);
             if (sound) sound.Request(GameSoundEffects.SharedCue.Button);
             return true;
         }
@@ -163,6 +166,18 @@ namespace Match3.Presentation
             settings.SetSoundState(sound.IsMuted);
             if (!sound.IsMuted) sound.Request(GameSoundEffects.SharedCue.Button);
         }
+
+        // Music has its own setting: toggling it never changes Sound, and the tick follows the Sound setting as usual.
+        private void ToggleMusic()
+        {
+            if (Mode != GameFlowMode.Settings || !MusicAvailable) return;
+
+            music.SetMuted(!music.IsMuted);
+            settings.SetMusicState(music.IsMuted);
+            bootstrap.SoundEffects?.Request(GameSoundEffects.SharedCue.Button);
+        }
+
+        private bool MusicAvailable => music && music.isActiveAndEnabled && music.IsInitialized;
 
         private void LeaveFromSettings()
         {

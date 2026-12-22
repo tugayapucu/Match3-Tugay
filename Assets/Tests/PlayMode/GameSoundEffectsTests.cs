@@ -155,7 +155,7 @@ namespace Match3.Presentation.Tests
             commands.Clear();
 
             effects.SetMuted(true);
-            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(AudioListener.volume, Is.EqualTo(InitialVolume), "Sound Off never mutes the listener.");
             Assert.That(preference.LoadMuted(), Is.True);
             AssertCommands((specialSource, null), (sharedSource, null));
             Assert.That(slots, Is.Empty);
@@ -214,16 +214,17 @@ namespace Match3.Presentation.Tests
             Assert.That(commands, Is.Empty);
             Assert.That(effects.IsMuted, Is.True);
             Assert.That(preference.LoadMuted(), Is.True);
-            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(AudioListener.volume, Is.EqualTo(InitialVolume));
         }
 
+        // Step 18.6.4b: Sound Off is SFX-only, so the listener (and with it the music) is never muted or restored.
         [Test]
-        public void InitialPreferenceAndReenable_ApplyMuteAndRestoreTheVolumeOnRelease()
+        public void InitialPreferenceAndReenable_ApplyMuteWithoutTouchingTheListener()
         {
             preference.SaveMuted(true);
             root.SetActive(true);
             Assert.That(effects.IsMuted, Is.True);
-            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(AudioListener.volume, Is.EqualTo(InitialVolume));
             effects.RequestSpecial(TileType.TNT);
             Assert.That(commands, Is.Empty);
 
@@ -232,18 +233,23 @@ namespace Match3.Presentation.Tests
             AssertCommands((specialSource, null), (sharedSource, null));
             commands.Clear();
             effects.Request(SharedCue.Clear);
-            Assert.That(commands, Is.Empty);
+            effects.SetMuted(false);
+            Assert.That(commands, Is.Empty, "A disabled owner neither plays nor changes the saved mute.");
+            Assert.That(preference.LoadMuted(), Is.True);
 
             const float volumeBeforeReenable = 0.73f;
             AudioListener.volume = volumeBeforeReenable;
             effects.enabled = true;
-            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(effects.IsMuted, Is.True);
+            Assert.That(AudioListener.volume, Is.EqualTo(volumeBeforeReenable));
             Assert.That(commands, Is.Empty);
             effects.SetMuted(false);
             Assert.That(AudioListener.volume, Is.EqualTo(volumeBeforeReenable));
             effects.RequestSpecial(TileType.TNT);
+            AssertCommands((specialSource, clips["nova"]));
             commands.Clear();
             effects.SetMuted(true);
+            Assert.That(AudioListener.volume, Is.EqualTo(volumeBeforeReenable));
             Object.DestroyImmediate(root);
             Assert.That(AudioListener.volume, Is.EqualTo(volumeBeforeReenable));
         }
@@ -283,7 +289,7 @@ namespace Match3.Presentation.Tests
 
         [TestCase("sharedSource", "Assign distinct Special and Shared audio sources.")]
         [TestCase("victory", "Assign all sixteen sound effect clips.")]
-        public void InvalidConfiguration_IsRejectedBeforeListenerOwnership(string field, string message)
+        public void InvalidConfiguration_IsRejectedBeforePlaybackIsAllowed(string field, string message)
         {
             Assign(field, field == "sharedSource" ? specialSource : null);
             preference.SaveMuted(true);

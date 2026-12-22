@@ -2036,6 +2036,7 @@ namespace Match3.Presentation.Tests
         private readonly float listenerVolume = AudioListener.volume;
 
         public GameSoundEffects Owner { get; }
+        public float ListenerVolume => listenerVolume;
         public List<string> Commands { get; } = new();
         public List<int> Frames { get; } = new();
 

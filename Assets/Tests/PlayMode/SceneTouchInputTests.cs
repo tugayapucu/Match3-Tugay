@@ -42,6 +42,12 @@ namespace Match3.Presentation.Tests
         private (bool has, int value) realCampaignProgress;
         private (bool has, int value) realLegacyProgress;
         private (bool has, int value) realSoundAtStart;
+        // Step 18.6.4b: every test snapshots the real Music key before the scene loads and TearDown restores it,
+        // including its absence. Scene loads initialize music with isolated keys unless a test opts into the real one.
+        private const string RealMusicKey = "Match3.MusicMuted.v1";
+        private (bool has, int value) realMusicAtStart;
+        private GameMusic music;
+        private List<string> musicCommands;
         private float listenerVolume;
         private UnityEngine.Events.UnityAction<Scene, LoadSceneMode> sceneLoaded;
         private float sceneLoadedHudAlpha;
@@ -57,6 +63,7 @@ namespace Match3.Presentation.Tests
             progressKey = "Match3.Tests.SceneFlow." + Guid.NewGuid().ToString("N");
             openedUrls = new List<string>();
             listenerVolume = AudioListener.volume;
+            realMusicAtStart = SnapshotPreference(RealMusicKey);
             yield return LoadScene();
             firstMenuHud = CheckpointHud(hud);
             Assert.That(flow.Play(), Is.True);
@@ -68,7 +75,10 @@ namespace Match3.Presentation.Tests
 
         // productionProgression leaves initialization to GameFlowController.Start, so the flow selects its own
         // production progression key. Only the sound preference stays isolated.
-        private IEnumerator LoadScene(bool realSoundPreference = false, bool productionProgression = false)
+        // realMusicPreference leaves music initialization to GameMusic.Start with the real keys; music playback is
+        // always recorded instead of heard.
+        private IEnumerator LoadScene(bool realSoundPreference = false, bool productionProgression = false,
+            bool realMusicPreference = false)
         {
             // sceneLoaded runs before Start: inject an isolated store before production startup can save.
             sceneLoaded = (loaded, mode) =>
@@ -91,6 +101,15 @@ namespace Match3.Presentation.Tests
                     (Action<AudioSource, AudioClip>)((source, clip) => playbackCommands.Add(
                         clip != null ? clip.name : source == special ? "stop-special" : "stop-shared")));
                 if (!realSoundPreference) sound.enabled = true;
+                music = loaded.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<GameMusic>(true)).Single();
+                Assert.That(music.isActiveAndEnabled && !music.IsInitialized, Is.True, "Music waits for Start.");
+                musicCommands = new List<string>();
+                typeof(GameMusic).GetField("playbackOverride", Fields).SetValue(music,
+                    (Action<string>)(command => musicCommands.Add(command)));
+                if (!realMusicPreference)
+                    music.Initialize(new SoundPreference(progressKey + ".music"),
+                        realSoundPreference ? new SoundPreference() : new SoundPreference(progressKey + ".sound"));
                 if (productionProgression) return;
                 flow.Initialize(new ProgressionStore(Read<LevelCatalog>(flow, "catalog").Count, progressKey),
                     url => openedUrls.Add(url));
@@ -142,10 +161,12 @@ namespace Match3.Presentation.Tests
                     RestorePreference(CampaignProgressKey, realCampaignProgress);
                     restoreRealProgression = false;
                 }
+                RestorePreference(RealMusicKey, realMusicAtStart);
                 if (progressKey != null)
                 {
                     PlayerPrefs.DeleteKey(progressKey);
                     PlayerPrefs.DeleteKey(progressKey + ".sound");
+                    PlayerPrefs.DeleteKey(progressKey + ".music");
                     PlayerPrefs.DeleteKey(progressKey + ".unrelated");
                     PlayerPrefs.Save();
                 }
@@ -350,7 +371,9 @@ namespace Match3.Presentation.Tests
             yield return TapSettingsButton(32, Read<Button>(SettingsPanel, "soundButton"));
             Assert.That(playbackCommands, Is.EqualTo(new[] { "stop-special", "stop-shared" }));
             Assert.That(bootstrap.SoundEffects.IsMuted, Is.True);
-            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(AudioListener.volume, Is.EqualTo(listenerVolume), "Sound Off is SFX-only.");
+            Assert.That(music.IsMuted, Is.False);
+            Assert.That(musicCommands, Is.EqualTo(new[] { "play" }), "Sound Off leaves the music playing.");
             Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "soundLabel").text, Is.EqualTo("Sound: Off"));
             CheckSettingsPanel(fromGameplay: false);
             Assert.That(PlayerPrefs.GetInt(SoundPreference.DefaultKey), Is.EqualTo(1));
@@ -358,7 +381,7 @@ namespace Match3.Presentation.Tests
             yield return SceneManager.UnloadSceneAsync(scene);
             yield return LoadScene(realSoundPreference: true);
             Assert.That(bootstrap.SoundEffects.IsMuted, Is.True);
-            Assert.That(AudioListener.volume, Is.Zero);
+            Assert.That(AudioListener.volume, Is.EqualTo(listenerVolume));
             Assert.That(flow.Play(), Is.True);
             yield return ApplyCenteredSafeArea(544f);
             yield return TapSettingsButton(33, Read<Button>(hud, "gameplayMenuButton"));
@@ -369,6 +392,7 @@ namespace Match3.Presentation.Tests
             Assert.That(bootstrap.SoundEffects.IsMuted, Is.False);
             Assert.That(AudioListener.volume, Is.EqualTo(listenerVolume));
             Assert.That(playbackCommands, Is.EqualTo(new[] { "ui-soft" }));
+            Assert.That(musicCommands, Is.EqualTo(new[] { "play" }), "Sound On neither pauses nor restarts the music.");
             Assert.That(Read<TMPro.TMP_Text>(SettingsPanel, "soundLabel").text, Is.EqualTo("Sound: On"));
             CheckSettingsPanel(fromGameplay: true);
             Assert.That(PlayerPrefs.GetInt(SoundPreference.DefaultKey, -1), Is.Zero);
@@ -1676,6 +1700,7 @@ namespace Match3.Presentation.Tests
         private void AssertUnrelatedPreferencesUnchanged()
         {
             Assert.That(SnapshotPreference(SoundPreference.DefaultKey), Is.EqualTo(realSoundAtStart), "Real sound preference");
+            Assert.That(SnapshotPreference(RealMusicKey), Is.EqualTo(realMusicAtStart), "Real music preference");
             Assert.That(PlayerPrefs.GetInt(progressKey + ".unrelated", -1), Is.EqualTo(4242), "Unrelated preference");
         }
 
@@ -2271,18 +2296,24 @@ namespace Match3.Presentation.Tests
             Assert.That(cardRect.center.y, Is.EqualTo(safe.center.y).Within(.02f));
             float cardWidth = Mathf.Min(640f, safe.width / scale - 48f);
             Assert.That(card.rect.width, Is.EqualTo(cardWidth).Within(.02f));
-            Assert.That(card.rect.height, Is.EqualTo(fromGameplay ? 596f : 440f).Within(.02f));
+            // Step 18.6.4b: the Music row sits directly under Sound and adds 136 + 20 units to both cards.
+            Assert.That(card.rect.height, Is.EqualTo(fromGameplay ? 752f : 596f).Within(.02f));
+            Assert.That(safe.Contains(cardRect.min) && safe.Contains(cardRect.max), Is.True,
+                $"The Settings card stays inside the safe area: {cardRect} in {safe}");
             var sound = Read<Button>(SettingsPanel, "soundButton");
+            var music = Read<Button>(SettingsPanel, "musicButton");
             var leave = Read<Button>(SettingsPanel, "mainMenuButton");
             var close = Read<Button>(SettingsPanel, "closeButton");
+            Assert.That(music.transform.GetSiblingIndex(), Is.EqualTo(sound.transform.GetSiblingIndex() + 1));
             Assert.That(leave.gameObject.activeInHierarchy, Is.EqualTo(fromGameplay));
+            CheckTouchPair(sound, music, 4);
             if (fromGameplay)
             {
-                CheckTouchPair(sound, leave, 4);
+                CheckTouchPair(music, leave, 4);
                 CheckTouchPair(leave, close, 4);
             }
-            else CheckTouchPair(sound, close, 4);
-            var buttons = fromGameplay ? new[] { sound, leave, close } : new[] { sound, close };
+            else CheckTouchPair(music, close, 4);
+            var buttons = fromGameplay ? new[] { sound, music, leave, close } : new[] { sound, music, close };
             foreach (var button in buttons)
             {
                 var hit = EffectiveTouchRect(button.image);
@@ -2297,7 +2328,7 @@ namespace Match3.Presentation.Tests
                 Assert.That(control.rect.Contains(glyphs.min) && control.rect.Contains(glyphs.max), Is.True, text.text);
             }
             Debug.Log(FormattableString.Invariant(
-                $"SettingsGeometry gameplay={fromGameplay} safe={safe.ToString("F2")} card={card.rect.size.ToString("F2")} hit={(EffectiveTouchRect(sound.image).size / scale).ToString("F2")}"));
+                $"SettingsGeometry gameplay={fromGameplay} safe={safe.ToString("F2")} card={card.rect.size.ToString("F2")} cardPx={cardRect.ToString("F2")} hit={(EffectiveTouchRect(sound.image).size / scale).ToString("F2")} musicHit={(EffectiveTouchRect(music.image).size / scale).ToString("F2")}"));
         }
 
         [UnityTest]

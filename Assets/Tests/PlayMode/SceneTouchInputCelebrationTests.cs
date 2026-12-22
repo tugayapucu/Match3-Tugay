@@ -144,6 +144,9 @@ namespace Match3.Presentation.Tests
             Assert.That(PlayerPrefs.GetInt(progressKey), Is.EqualTo(1), "Saved once, at the win.");
             Assert.That(playbackCommands.Skip(playbackBeforeSkip).Count(command => command == victory), Is.EqualTo(1));
             Assert.That(playbackCommands.Last(), Is.EqualTo(victory), "The victory sound plays once, at the reveal.");
+            // Step 18.6.4b: suppression during Skip is SFX-only; the music was never paused or restarted.
+            Assert.That(music.IsMuted, Is.False);
+            Assert.That(musicCommands, Is.EqualTo(new[] { "play" }), "Skip and the reveal leave the music playing.");
             yield return VerifyOutcomeTouch(1);
         }
 
