@@ -1923,6 +1923,31 @@ Still open:
 - the physical S23 listening, pause and resume, stencil and performance
   checks.
 
+**Update (2026-12-23):** 18.6.5, the idle move hint, is committed (`7f70b96`)
+and technically approved after Codex's review. It is the fifth and final
+approved exception to the feature freeze:
+- after 5 idle seconds, two rings and a moving glow suggest one legal swap for
+  1.5 s, repeating after 5 s of quiet;
+- a deterministic Core planner ranks the moves, from completing the goal down
+  to any legal match, and counts only certain, immediate results;
+- any touch, selection, input lock, pause, focus loss or new session cancels
+  it;
+- gameplay rules, tiles and RNG streams are unchanged.
+
+A scan takes about 0.5 ms and allocates about 128 KB in the Editor. That is
+not a mobile performance claim; the real cost moves to Phase 19 profiling. The
+projected full regression is now 950 EditMode and 606 PlayMode passes (1,556).
+
+**Final technical feature freeze.** All five Phase 18.6 improvements and the
+refill-clipping correction are technically complete. Only concrete defects,
+release blockers and required release-readiness work may justify further
+changes.
+
+Still open for hints, besides the items above:
+- the owner's personal visual acceptance;
+- the physical S23 checks of visibility, cancellation, a touch held after a
+  swipe, and hitching.
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.

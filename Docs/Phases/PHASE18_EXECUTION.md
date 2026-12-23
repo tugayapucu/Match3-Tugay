@@ -3873,6 +3873,134 @@ Not published. No Data Safety decision was made.
 - **Phase 19 profiling:** the packaged size.
 - Publishing the privacy update.
 
+### 18.6 Step 5 — Idle move hint (2026-12-23)
+
+The human approved this as the fifth and final Phase 18.6 improvement, a
+narrow exception to the technical feature freeze. After five idle seconds the
+game highlights one legal swap. It never selects, swaps, scores or plays a
+sound. Codex reviewed it independently: APPROVED WITH RECOMMENDATIONS.
+Implementation commit: `7f70b96`.
+
+**Ranking.** `MoveHintPlanner` (Core) checks all 112 adjacent swaps and gives
+each legal one the highest category it reaches:
+
+1. completes the goal through its immediate resolution;
+2. swaps two specials together;
+3. creates a Spectrum;
+4. creates a Nova;
+5. creates a Wisp;
+6. creates a Beam;
+7. activates one special;
+8. matches goal tiles;
+9. any other legal match.
+
+Ties go to more goal tiles (capped at what is still needed), then more normal
+tiles cleared, then the lowest Y, then X, with the right neighbour before the
+upper one. The result is deterministic. The planner uses no random numbers and
+works on scratch copies, so the board and the gameplay RNG streams are never
+touched.
+
+**Estimation boundaries.** The planner counts only what is certain, so it can
+undervalue a move but not promise too much:
+- **Immediate results only:** no refill, gravity or cascade.
+- **Order:** as in the game, special effects clear first, then surviving
+  matches are read before gravity. Overlapping effects count once.
+- **Chains:** if an effect hits another special, only the direct clears count.
+  Surviving matches and new specials get no credit.
+- **One Wisp:** its remote flight counts as one goal tile only when the
+  targeting rules guarantee it. Goal-coloured matches then get no credit.
+- **Two Wisps, or a Wisp with another special:** no remote tile and no match
+  credit.
+
+**Timing.** First hint after 5 s, a 1.5 s animation, then 5 s of quiet before
+it repeats. Repeats reuse the cached move, so one idle period costs one scan.
+Measured in Play Mode: 5.058 s, 1.503 s and 5.00 s.
+
+**Presentation and invalidation.** `MoveHintView` sits on the `BoardBootstrap`
+object and only reads the board, the input controller and the goal.
+- **Drawing:** two cyan-white rings and one moving glow, using three reused
+  renderers that are not parented to tiles. Tile transforms and colliders are
+  never touched.
+- **When it checks:** in `LateUpdate`, after input and UI clicks, so a hint
+  that has just become stale is not drawn.
+- **What cancels it:** a press, held gesture, selection, input lock, disabled
+  input (Settings, prompts, outcomes, celebration), board re-render, new
+  session, pause or focus loss. Each one discards the cached move and starts a
+  fresh 5 s.
+- **Supporting changes:** two read-only properties on `BoardInputController`
+  (`InteractionCount`, `HasHeldGesture`) and an optional reference on
+  `BoardBootstrap`.
+
+**Planner cost (Editor, Mono).** These are not mobile measurements.
+
+| Board | Legal moves | Median | p95 | Allocations per scan |
+|---|---:|---:|---:|---|
+| Ordinary, seed 42 | 16 | 0.52 ms | 0.55 ms | 3,232, about 128 KB |
+| 13 specials | 48 | 0.44 ms | 0.46 ms | 3,087, about 122 KB |
+
+**Tests.**
+- **EditMode `Match3.Core.Tests`: 582/582**, 18 of them new.
+  - The first run was 581/582: one new test board had rows of unequal length.
+    The fixture was corrected and the planner was not changed. The first XML is
+    kept.
+  - A 60-seed test plays each hint through the real rules and checks that it
+    delivers at least what was promised.
+- **Focused PlayMode: 357/357** (148.5 s, Unity focused): SceneTouchInput 95
+  (7 new), BoardBootstrap 143, BoardInputController 119.
+- **Restart WatchList:** all four cases passed at positions 286–287 and
+  330–331, so the `ba282de` trigger did not fire.
+- **Seeded equivalence, actual coverage:** one test plays four moves from the
+  same seed with the hint view on and off. The board, score, moves, goal and
+  the next refill, targeting and celebration RNG values are identical.
+  - The test picks its moves with the planner in both runs. It therefore shows
+    that the hint view changes nothing, but its disabled run is not free of
+    planner calls.
+- **Projected full regression:** 932 + 18 = 950 EditMode and 599 + 7 = 606
+  PlayMode passes (1,556), plus three expected skips. The official Release D
+  baseline stays 1,398.
+
+**Deferred observations (Codex P3, not blocking).**
+- **Held touch after a swipe:** a finger kept down after a swipe may outlive
+  the tracked gesture, so a hint could appear while it is still down. This was
+  read from the code and is not confirmed. It is on the S23 checklist.
+- **Equivalence test:** a stronger version would record the moves once and
+  replay them in the disabled run without calling the planner. The current test
+  stays as it is.
+
+**Evidence.** `Builds/Validation/Phase18_6/step5_move_hint/` (ignored): 22
+entries, manifest SHA-256
+`07c20f824d62b76da690caf8343fbd21a0d4556485eb6eaeaebf77ecfeab677b`. It holds
+the tested source, test results, log, a recording of a real-time hint and
+stills.
+
+**Remaining.**
+- The owner's personal visual acceptance (not yet given).
+- **Release E, physical S23:**
+  - hint visibility and timing;
+  - cancellation, including the held touch above;
+  - visible hitching when a hint is calculated;
+  - pause and focus behaviour.
+- **Phase 19 profiling:** planner CPU time, managed allocations and possible
+  GC spikes.
+
+### 18.6 — Final technical feature freeze (2026-12-23)
+
+All five approved improvements and the refill-clipping correction are
+technically complete:
+1. objective-aware targeting;
+2. special-item visual effects;
+3. the Victory Celebration, with board refill clipping (3f);
+4. background music;
+5. the idle move hint.
+
+No further features are authorized. Only concrete defects, release blockers
+and required release-readiness work may justify changes. The outstanding
+personal acceptances, S23 checks and Phase 19 profiling items above and in the
+earlier steps stay open.
+
+**Push record.** On 2026-12-23 at 02:18:13 (UTC+3) a push moved `origin/main`
+to `61988c4`. Who ran it is unconfirmed. The Step 5 commits are local.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
