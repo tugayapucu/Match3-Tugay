@@ -4001,6 +4001,105 @@ earlier steps stay open.
 **Push record.** On 2026-12-23 at 02:18:13 (UTC+3) a push moved `origin/main`
 to `61988c4`. Who ran it is unconfirmed. The Step 5 commits are local.
 
+### 18.6 Step 6 — Full regression at `ef12ca4` (2026-12-23)
+
+**Official baseline: 950 EditMode passes, 606 PlayMode passes, three expected
+Explicit skips and zero failures, for 1,556 passes.** The human accepted it on
+2026-12-23 after Codex's final independent APPROVED verdict. The Release D
+baseline of 1,398 passes at `9e91bc8` stays as historical evidence.
+
+Tested commit: `ef12ca434894115b2fdf9b895dc594e92d2d01c0`, with a clean tree.
+Each suite ran once, EditMode first, without reruns, on Unity 6000.5.10f1 at
+Android/1080×1920. Each XML file and log slice was saved before anything could
+overwrite it. PlayMode ran with Unity in front.
+
+| Suite | Window (UTC) | Total | Passed | Failed | Skipped | Inconclusive | Duration |
+|---|---|---:|---:|---:|---:|---:|---:|
+| EditMode | 10:56:38–10:56:48 | 950 | 950 | 0 | 0 | 0 | 10.4 s |
+| PlayMode | 10:59:23–11:02:19 | 609 | 606 | 0 | 3 | 0 | 176.2 s |
+
+The skips are the expected `[Explicit]` `FrameRateTimingTests` cases:
+- `Animations_AtReal30Fps` and `Animations_AtReal60Fps`: "Real-time
+  hardware-dependent validation; select this test explicitly."
+- `Animations_AtReal120Fps`: "Requires an Editor/display that can actually
+  deliver 120 fps."
+
+**Case reconciliation** against the Release D XML, by full name and
+multiplicity:
+- **EditMode:** 858 − 0 + 92 = 950 (947 unique names). The three known
+  duplicate `System.String[]` pairs are unchanged.
+- **PlayMode:** 543 − 3 + 69 = 609, a net gain of 66. The three removed cases
+  are approved renames in `GameSoundEffectsTests` (`6be4004`), made when Sound
+  mute became SFX-only:
+  - `InvalidConfiguration_IsRejectedBeforeListenerOwnership` (`sharedSource`
+    and `victory`) is now `InvalidConfiguration_IsRejectedBeforePlaybackIsAllowed`;
+  - `InitialPreferenceAndReenable_ApplyMuteAndRestoreTheVolumeOnRelease` is
+    now `InitialPreferenceAndReenable_ApplyMuteWithoutTouchingTheListener`.
+
+**Restart WatchList.** `GameplayConfirmation_…(Restart, False/True)` passed at
+positions 515–516 of 609, and `Restart_HeldAcrossTierSwitch_…(False/True)` at
+559–560. The trigger did not fire, so no `ba282de` comparison was made. It
+remains in force if the assertion recurs.
+
+**Seed-93 recovery.**
+`Seed93Swipes_RecoveryFinishesInsideTheLockedProductionCallback`, which failed
+once in Phase 18.4.3, passed at position 118.
+
+**Console.** It was not free of warnings or errors:
+- **14 deliberate validation exceptions (PlayMode).** Each was traced to a
+  passing fault-injection or invalid-configuration test: `SafeAreaLayoutTests`
+  9, `GameSoundEffectsTests` 2, `GameMusicTests` 1 and the `BoardBootstrap`
+  celebration tests 2.
+- **24 "There are no audio listeners in the scene" warnings (PlayMode).** They
+  are associated with isolated test fixtures. No production audio defect was
+  identified.
+- **2 expected camera-fitting warnings (PlayMode):** "Board camera fitting
+  paused".
+- **1 Unity MCP WebSocket warning (EditMode).** It comes from Editor tooling,
+  not game code.
+- **No known Input System error or crash signature** in either log slice:
+  `statePtr`, `KEYS`/`TSCR`, `Cached unprocessed value`, `PlayModeRunTask`,
+  `NullReferenceException` or FMOD. All WatchList entries stay open.
+
+**Tested source.** All 667 Git entries under `Assets`, `Packages` and
+`ProjectSettings` at the tested commit are listed in `tested-tree.txt`. Codex
+verified them independently.
+
+**Editor and preferences.** The run started from the state the owner left, not
+from the older eleven-value baseline, and ended in the same state:
+- **Editor:** Play Mode off, SampleScene unmodified, Run In Background off,
+  Android target.
+- **Preferences:** `Match3.MusicMuted.v1` = 0, `Match3.Progression.v2` = 2,
+  `Match3.Progression.v1` = 1, no Sound key, 13 registry values.
+
+**Evidence.** The ignored
+`Builds/Validation/Phase18_6/step6_full_regression/` has 18 entries, all
+verified. The 22 Step 5 entries also still verify.
+- `SHA256SUMS.txt`: `f1906fad03d4c2922911375ce2ecbdca50b1d0d934a589a2a058d9e8c3950f12`
+- `EditMode.xml`: `a7131e38f3028ed60c3735a7a78afc604f9193dd49b0936448a134073faa80b9`
+- `PlayMode.xml`: `09ccebfcac5c9bbe8862615c9e2027f4ab2aef50dbc929d5dd831f8eb8bff0b2`
+
+**Feature freeze confirmed.** Phase 18.6 engineering and regression validation
+are complete. No feature may be added before Release E; new requests go to the
+post-release backlog. Both Step 5 P3 observations stay deferred.
+
+**Remaining Release E gates.** Each needs separate human approval.
+1. The owner's personal visual and listening acceptance (pending).
+2. A push of the local commits after `61988c4`.
+3. **Release E `0.2.0 (6)`, proposed:**
+   - confirm in Play Console that version code 6 is unused;
+   - approve the version change;
+   - build and verify the signed AAB.
+4. Internal Testing upload, then the in-place S23 update and the physical
+   checks listed in Steps 2–5.
+   - Progress stays in `Match3.Progression.v2`. The code 4 → 5 reset was the
+     only one; this release must not add another.
+5. Publication of the local privacy-policy update.
+6. The Data Safety decision, with the Play protection and telemetry readback.
+7. Updated store listing and screenshots.
+8. Closed Testing promotion of the same verified artifact.
+9. Phase 19 performance profiling.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.

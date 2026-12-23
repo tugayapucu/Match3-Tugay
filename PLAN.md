@@ -1948,6 +1948,20 @@ Still open for hints, besides the items above:
 - the physical S23 checks of visibility, cancellation, a touch held after a
   swipe, and hitching.
 
+**Update (2026-12-23):** the Phase 18.6 full regression passed at `ef12ca4`,
+after Codex's final independent approval. The official baseline is now
+**1,556 passes** (950 EditMode, 606 PlayMode), with three expected timing
+skips and zero failures. The Release D baseline of 1,398 stays as historical
+evidence. The Restart trigger against `ba282de` did not fire and remains in
+force.
+
+Phase 18.6 engineering and regression validation are complete. No feature may
+be added before Release E; new requests go to the post-release backlog.
+
+The next release is Release E, proposed as `0.2.0 (6)`. It keeps
+`Match3.Progression.v2` and adds no progression reset. Its remaining gates are
+listed under 18.6 Step 6 in `Docs/Phases/PHASE18_EXECUTION.md`.
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.
