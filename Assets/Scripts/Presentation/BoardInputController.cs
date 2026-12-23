@@ -38,6 +38,10 @@ namespace Match3.Presentation
 
         public GridPosition? SelectedPosition => selectedPosition;
         public bool IsInputLocked => isInputLocked;
+        // Read-only facts for the idle move hint; nothing here depends on them.
+        public bool HasHeldGesture => gestureStartPosition.HasValue;
+        // Changes on every accepted press and whenever input becomes unavailable, even within one frame.
+        public int InteractionCount { get; private set; }
 
         // Startup wiring supplies the existing model, its rendered view, the picking camera,
         // the runner that resolves matches after a valid move, who to tell when such a move has finished,
@@ -112,6 +116,7 @@ namespace Match3.Presentation
         private void OnDisable()
         {
             // A disabled component's running move still owns its lock and finishes its normal cleanup.
+            InteractionCount++;
             ClearGesture();
             RefreshSelectionCue();
         }
@@ -184,6 +189,7 @@ namespace Match3.Presentation
                 return;
             }
 
+            InteractionCount++;
             ClearGesture();
             // A tile may have landed since the last physics step; pick its current transform.
             Physics2D.SyncTransforms();

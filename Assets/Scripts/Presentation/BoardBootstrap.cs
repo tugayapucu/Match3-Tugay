@@ -35,6 +35,8 @@ namespace Match3.Presentation
         [SerializeField] private GameSoundEffects soundEffects;
         // Optional, like soundEffects: without it a win shows the outcome at once, as before Victory Celebration.
         [SerializeField] private VictoryCelebrationView celebrationView;
+        // Optional: without it the game simply never suggests a move.
+        [SerializeField] private MoveHintView moveHint;
         // Seconds of watched celebration before it is skipped automatically. Presentation time only: the logical
         // round budget (VictoryCelebration.MaxResolutionRounds) is separate and unchanged by this.
         [SerializeField] private float celebrationTimeout = 6f;
@@ -161,6 +163,11 @@ namespace Match3.Presentation
                 celebrationView.ValidateConfiguration();
             }
 
+            if (moveHint != null)
+            {
+                moveHint.ValidateConfiguration();
+            }
+
             // Build and validate the new session first, so a bad setting fails before the current level is touched.
             var newProgress = new LevelProgress(definition.StartingMoveCount, definition.GoalTileType,
                 definition.GoalTarget, pointsPerClearedTile);
@@ -196,6 +203,11 @@ namespace Match3.Presentation
             // Initialize replaces the callback (it is never added twice) and clears any selection.
             inputController.Initialize(
                 board, boardView, inputCamera, resolution, HandleValidMoveResolved, HandleBusyChanged, soundEffects);
+            if (moveHint != null)
+            {
+                moveHint.BeginSession(board, boardView, inputController, levelProgress);
+            }
+
             ApplyInputAvailability();
             levelHud.HoldOutcome(false);
             levelHud.Show(levelProgress);

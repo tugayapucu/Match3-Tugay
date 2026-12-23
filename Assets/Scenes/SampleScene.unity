@@ -129,6 +129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 87030284}
   - component: {fileID: 87030285}
+  - component: {fileID: 87030286}
   m_Layer: 0
   m_Name: BoardBootstrap
   m_TagString: Untagged
@@ -175,6 +176,7 @@ MonoBehaviour:
   levelHud: {fileID: 1621617756}
   soundEffects: {fileID: 1438188192}
   celebrationView: {fileID: 206961900}
+  moveHint: {fileID: 87030286}
   celebrationTimeout: 6
 --- !u!1 &103741258
 GameObject:
@@ -9243,3 +9245,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &87030286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 87030283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c1bd2d2f0eeb3b4c92098e70db44e7a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Presentation::Match3.Presentation.MoveHintView
+  ringSprite: {fileID: 21300000, guid: 26da42a9454feda4fb35b3a6655a647e, type: 3}
+  glowSprite: {fileID: 21300000, guid: a58913ac69aaeed40ae42d392b3fccbb, type: 3}
+  spriteMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  sortingOrder: 2
+  firstDelay: 5
+  animationDuration: 1.5
+  repeatDelay: 5
