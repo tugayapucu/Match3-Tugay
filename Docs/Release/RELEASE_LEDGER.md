@@ -1,6 +1,6 @@
 # Galaxplode release ledger
 
-Release B **0.1.0 (3)** is available to owner-only Internal testers (rolled out 2026-11-19), replacing code 2. The S23 updated in place through Play with app data retained; Privacy link, offline behavior and gameplay verified (Step 12). Automatic protection detail page: telemetry control not shown (2026-11-19). Step 13 App content saved (10 of 11 setup tasks; store listing is Step 14) and Closed countries set; nothing sent for review. Release C **0.1.0 (4)** (Galaxplode icon and menu title) was delivered by Play to the owner's S23 on 2026-11-21 as an in-place update and passed the icon, title, progression, swap and Privacy checks (S23 result approved in review); Console shows `4 (0.1.0)` **Available to internal testers** (last updated Nov 21 5:27 PM, not reviewed, 13,293 devices). Code-4 readbacks complete (Supports 16 KB; Automatic protection unchanged, telemetry control not shown). Step 14 en-US listing and graphics saved (AI label declared); Google Play Games on PC opted out (2026-11-21); Step 16: Closed release `4 (0.1.0)` **submitted while recruiting and published** (Submission 1, 15 changes; submitted Nov 22 12:14 PM, published 12:22 PM); 1 tester invited and opted in; app name now Galaxplode; Phase 17 clock **not started** (needs 12). Phase 18.4.4 (2026-12-17): privacy policy revised for the persisted sound setting and **published live, effective 2026-12-17** (website `4bb226a`, verified 7,466 bytes); Data safety change not expected, provisional until the code-5 artifact checks (section at the end). Release D **0.1.1 (5)** (2026-12-19): code 5 confirmed unused by the human in Play Console; version commit `7a7ad9c` on the pushed, regression-tested baseline. The first signed AAB (`f9233dec...`) is **superseded and NOT FOR UPLOAD** because the Fredoka licence was not packaged; licence commit `6779779` fixed that, and **Revision 2** (`85319464...`) passed all local checks and is the **sole upload candidate**, pending separate upload approval (sections at the end).
+Release B **0.1.0 (3)** is available to owner-only Internal testers (rolled out 2026-11-19), replacing code 2. The S23 updated in place through Play with app data retained; Privacy link, offline behavior and gameplay verified (Step 12). Automatic protection detail page: telemetry control not shown (2026-11-19). Step 13 App content saved (10 of 11 setup tasks; store listing is Step 14) and Closed countries set; nothing sent for review. Release C **0.1.0 (4)** (Galaxplode icon and menu title) was delivered by Play to the owner's S23 on 2026-11-21 as an in-place update and passed the icon, title, progression, swap and Privacy checks (S23 result approved in review); Console shows `4 (0.1.0)` **Available to internal testers** (last updated Nov 21 5:27 PM, not reviewed, 13,293 devices). Code-4 readbacks complete (Supports 16 KB; Automatic protection unchanged, telemetry control not shown). Step 14 en-US listing and graphics saved (AI label declared); Google Play Games on PC opted out (2026-11-21); Step 16: Closed release `4 (0.1.0)` **submitted while recruiting and published** (Submission 1, 15 changes; submitted Nov 22 12:14 PM, published 12:22 PM); 1 tester invited and opted in; app name now Galaxplode; Phase 17 clock **not started** (needs 12). Phase 18.4.4 (2026-12-17): privacy policy revised for the persisted sound setting and **published live, effective 2026-12-17** (website `4bb226a`, verified 7,466 bytes); Data safety change not expected, provisional until the code-5 artifact checks (section at the end). Release D **0.1.1 (5)** (2026-12-19): code 5 confirmed unused by the human in Play Console; version commit `7a7ad9c` on the pushed, regression-tested baseline. The first signed AAB (`f9233dec...`) is **superseded and NOT FOR UPLOAD** because the Fredoka licence was not packaged; licence commit `6779779` fixed that, and **Revision 2** (`85319464...`) passed all local checks and was the sole upload candidate (dated sections below). **Current Play state (human Console readback, recorded 2026-12-24):** Release D **0.1.1 (5)** is active on **Internal testing** at full rollout, and Release C **0.1.0 (4)** is active on **Closed testing - Alpha**. Codes 1-5 are consumed. Release E **0.2.0 (6)** (2026-12-24) is **built, signed and locally verified; not uploaded or deployed** (section at the end).
 
 ## Approved identity and open Console checks
 
@@ -577,3 +577,51 @@ Status: **all local checks passed; the sole Release D upload candidate, pending 
 9. LG G7 validation and the Phase 18 closeout.
 
 The official 1,398-pass baseline, the feature freeze and the Restart recurrence trigger against `ba282de` remain in force.
+
+## Release E - signed build and local validation, 2026-12-24
+
+Status: **built, signed and locally verified; awaiting artifact acceptance. Not uploaded or deployed.** Code 6 was confirmed unused by the human in Play Console and is not yet consumed.
+
+| Check | Verified result |
+| --- | --- |
+| Identity | **0.2.0 (6)**, package `com.tugaykapucu.match3` |
+| Source | **`44dbbf33b9d1e57dd29b69df6085a8d374bc18e8`**: under `Assets`, `Packages` and `ProjectSettings` this is the regression-tested `ef12ca4` plus the two version lines in `ProjectSettings.asset` |
+| AAB | `Builds/Android/Phase18ReleaseE/Galaxplode-InternalE-0.2.0-v6.aab`, **67,134,996 bytes**, read-only, SHA-256 **`34e89b9c11f79bbd57e256ecccef2a4432fa2d9160eecb6e26c67dd89e158743`** |
+| Build | 10:27:40Z-10:29:16Z (**95.3 s**), explicit `subtarget = Generic`. **Succeeded, 0 errors, 4 warnings**, all known and non-blocking: Pipeline disabled (no RuntimePipelineConfig asset) and 3 TextMeshPro large-method notices. The original Release D build had the same four |
+| Bundle and signature | `bundletool validate` passed (tool 1.17.2; bundle built with 1.18.3, `PAGE_ALIGNMENT_16K`); jar verified; upload certificate identical to Release D (`CN=Atik Games`, SHA-256 `50:85...54:17`) |
+| Manifest and permissions | Identical to Release D Revision 2 except `versionCode="6"` / `versionName="0.2.0"`. Permissions: `INTERNET` and the dynamic-receiver permission only |
+| Java code and resources | `classes.dex` and all 344 Android resources (icons included) byte-identical to Release D |
+| Native and symbols | The same 7 arm64-v8a libraries, with 7 public symbol files. `libgame`, `libmain` and `libc++_shared` are byte-identical to Release D; `libil2cpp`, `libunity`, `lib_burst_generated` and `libswappywrapper` differ. A symbol-name comparison found no added analytics, ad, crash-reporting or web-request symbols |
+| 16 KB (static) | All 7 libraries pass the LOAD-alignment and RELRO checks; both generated arm64/API-36 APKs pass `zipalign -c -P 16` |
+| Fredoka licence | `base/assets/Licenses/Fredoka-OFL.txt`, 4,388 bytes, SHA-256 `5c9e7eee...1375bab`, byte-identical to the pinned source |
+| Music | Cosmic Cruise is packaged. `sharedassets0.resource` grew by **1,467,328 bytes**, exactly the track's import size (**+1,449,715 bytes** compressed in the bundle) |
+| Unused audition tracks | Excluded: neither track name appears in the package, and Cosmic Cruise alone accounts for all the added streamed audio |
+| Size against Release D | 64,805,533 -> 67,134,996 bytes: **+2,329,463 (+3.6%)**. Main measured parts, compressed: music +1,449,715 and `libunity` +624,052 |
+| Signing cleanup | The human loaded the keystore; no password, keystore path or key material passed to the agent. Cleared at 10:29:41Z; the 10:30:30Z readback was empty |
+| Editor cleanup | Only the four known build-noise files changed. With Unity closed, they were restored from `44dbbf3` and matched the pre-build snapshot. After reopening: 0.2.0 (6), signing empty, Run In Background off, SampleScene clean, no Console errors or warnings, git clean |
+| Evidence | Ignored `Builds/Validation/Phase18ReleaseE/`: 23 entries, all verified; `SHA256SUMS.txt` SHA-256 `41a61a292bb74ae9b5ed4b84d8e91fe29d637b638fb4ac89cfd401f17c211e86` |
+
+**Assessment, not a measured split:** the `libunity` growth (+1,478,848 bytes uncompressed) appears to be mostly particle, sprite-mask, trail and line renderer engine code, judging by the added symbol names.
+
+**Not verified:**
+- **Physical 16 KB runtime compatibility remains untested.** The 16 KB results above are static only.
+- Release E has not run on any device. The in-place update, touch, audio, hint and performance checks are pending.
+- Data safety and Play's own processing of code 6 (protection and telemetry readbacks) are open.
+
+**Baseline and standing rules:**
+- The official regression baseline is **1,556 passes** at `ef12ca4` (950 EditMode, 606 PlayMode, three expected Explicit skips, zero failures). No tests were rerun for this build.
+- The final feature freeze stays active; new requests go to the post-release backlog.
+- Progress stays in `Match3.Progression.v2`, without another progression reset.
+- The mandatory Restart recurrence trigger against `ba282de` and all WatchList entries remain in force.
+
+**Remaining Release E gates (each human-approved):**
+1. Release E artifact acceptance.
+2. Push of the version commit and this ledger commit.
+3. Publication of the privacy policy covering the independent Music and Sound preferences, before players receive this release.
+4. Data safety decision.
+5. Internal testing upload (consumes code 6), then rollout.
+6. Play protection and telemetry readbacks.
+7. In-place S23 update and physical validation.
+8. Updated store listing and screenshots.
+9. Closed testing promotion of the same verified artifact.
+10. Phase 19 profiling.
