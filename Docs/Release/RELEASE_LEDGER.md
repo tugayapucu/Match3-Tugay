@@ -1,6 +1,6 @@
 # Galaxplode release ledger
 
-Release B **0.1.0 (3)** is available to owner-only Internal testers (rolled out 2026-11-19), replacing code 2. The S23 updated in place through Play with app data retained; Privacy link, offline behavior and gameplay verified (Step 12). Automatic protection detail page: telemetry control not shown (2026-11-19). Step 13 App content saved (10 of 11 setup tasks; store listing is Step 14) and Closed countries set; nothing sent for review. Release C **0.1.0 (4)** (Galaxplode icon and menu title) was delivered by Play to the owner's S23 on 2026-11-21 as an in-place update and passed the icon, title, progression, swap and Privacy checks (S23 result approved in review); Console shows `4 (0.1.0)` **Available to internal testers** (last updated Nov 21 5:27 PM, not reviewed, 13,293 devices). Code-4 readbacks complete (Supports 16 KB; Automatic protection unchanged, telemetry control not shown). Step 14 en-US listing and graphics saved (AI label declared); Google Play Games on PC opted out (2026-11-21); Step 16: Closed release `4 (0.1.0)` **submitted while recruiting and published** (Submission 1, 15 changes; submitted Nov 22 12:14 PM, published 12:22 PM); 1 tester invited and opted in; app name now Galaxplode; Phase 17 clock **not started** (needs 12). Phase 18.4.4 (2026-12-17): privacy policy revised for the persisted sound setting and **published live, effective 2026-12-17** (website `4bb226a`, verified 7,466 bytes); Data safety change not expected, provisional until the code-5 artifact checks (section at the end). Release D **0.1.1 (5)** (2026-12-19): code 5 confirmed unused by the human in Play Console; version commit `7a7ad9c` on the pushed, regression-tested baseline. The first signed AAB (`f9233dec...`) is **superseded and NOT FOR UPLOAD** because the Fredoka licence was not packaged; licence commit `6779779` fixed that, and **Revision 2** (`85319464...`) passed all local checks and was the sole upload candidate (dated sections below). **Current Play state (human Console readback, recorded 2026-12-24):** Release D **0.1.1 (5)** is active on **Internal testing** at full rollout, and Release C **0.1.0 (4)** is active on **Closed testing - Alpha**. Codes 1-5 are consumed. Release E **0.2.0 (6)** (2026-12-24) is **built, signed and locally verified; not uploaded or deployed** (section at the end).
+Release B **0.1.0 (3)** is available to owner-only Internal testers (rolled out 2026-11-19), replacing code 2. The S23 updated in place through Play with app data retained; Privacy link, offline behavior and gameplay verified (Step 12). Automatic protection detail page: telemetry control not shown (2026-11-19). Step 13 App content saved (10 of 11 setup tasks; store listing is Step 14) and Closed countries set; nothing sent for review. Release C **0.1.0 (4)** (Galaxplode icon and menu title) was delivered by Play to the owner's S23 on 2026-11-21 as an in-place update and passed the icon, title, progression, swap and Privacy checks (S23 result approved in review); Console shows `4 (0.1.0)` **Available to internal testers** (last updated Nov 21 5:27 PM, not reviewed, 13,293 devices). Code-4 readbacks complete (Supports 16 KB; Automatic protection unchanged, telemetry control not shown). Step 14 en-US listing and graphics saved (AI label declared); Google Play Games on PC opted out (2026-11-21); Step 16: Closed release `4 (0.1.0)` **submitted while recruiting and published** (Submission 1, 15 changes; submitted Nov 22 12:14 PM, published 12:22 PM); 1 tester invited and opted in; app name now Galaxplode; Phase 17 clock **not started** (needs 12). Phase 18.4.4 (2026-12-17): privacy policy revised for the persisted sound setting and **published live, effective 2026-12-17** (website `4bb226a`, verified 7,466 bytes); Data safety change not expected, provisional until the code-5 artifact checks (section at the end). Release D **0.1.1 (5)** (2026-12-19): code 5 confirmed unused by the human in Play Console; version commit `7a7ad9c` on the pushed, regression-tested baseline. The first signed AAB (`f9233dec...`) is **superseded and NOT FOR UPLOAD** because the Fredoka licence was not packaged; licence commit `6779779` fixed that, and **Revision 2** (`85319464...`) passed all local checks and was the sole upload candidate (dated sections below). **Current Play state (human Console readback, recorded 2026-12-24):** Release D **0.1.1 (5)** is active on **Internal testing** at full rollout, and Release C **0.1.0 (4)** is active on **Closed testing - Alpha**. Codes 1-5 are consumed. Release E **0.2.0 (6)** (2026-12-24) is **built, signed, locally verified and accepted by the human; not uploaded or deployed**. The privacy policy covering its separate Music setting is **live, effective 2026-12-24** (sections at the end).
 
 ## Approved identity and open Console checks
 
@@ -580,7 +580,7 @@ The official 1,398-pass baseline, the feature freeze and the Restart recurrence 
 
 ## Release E - signed build and local validation, 2026-12-24
 
-Status: **built, signed and locally verified; awaiting artifact acceptance. Not uploaded or deployed.** Code 6 was confirmed unused by the human in Play Console and is not yet consumed.
+Status: **built, signed, locally verified and accepted by the human on 2026-12-24. Not uploaded or deployed.** Code 6 was confirmed unused by the human in Play Console and is not yet consumed.
 
 | Check | Verified result |
 | --- | --- |
@@ -614,14 +614,24 @@ Status: **built, signed and locally verified; awaiting artifact acceptance. Not 
 - Progress stays in `Match3.Progression.v2`, without another progression reset.
 - The mandatory Restart recurrence trigger against `ba282de` and all WatchList entries remain in force.
 
+## Release E - artifact acceptance and privacy policy publication, 2026-12-24
+
+Status: **artifact accepted; policy published and verified live.** No Play Console action was taken, and no Data safety answer was changed.
+
+| Item | Record |
+| --- | --- |
+| Artifact acceptance | The human accepted the Release E AAB (SHA-256 `34e89b9c...8743`) as the upload candidate |
+| Repository sync | With human authorization, `d95d2ad..33f5217` was pushed to GitHub `main` as a normal fast-forward: version commit `44dbbf3` and ledger commit `33f5217`. `git ls-remote` confirmed `33f5217` |
+| Policy source | The approved draft `Docs/Release/PrivacyPolicy/index.html` (`61988c4`). The "Saved progress" and "Retention" sections match it exactly. The other sections match the previous live page, including the public contact address; only the effective date changed there. The repository copy stays a marked draft template |
+| Wording | Separate, locally stored Sound and Music settings; Music first saved automatically from Sound unless a valid choice exists; independent afterwards; backup, restore, retention and deletion of both; older versions have only Sound; clearing app data returns to Sound On and Music On. Checked against `SoundPreference.InitializeFrom` |
+| Website commit | **`2d45a476718f27e304093f44aefb9488fda7038b`** in `tugayapucu/tugaykapucu.com` ("Update Galaxplode privacy policy for independent music settings"): only `public/galaxplode/privacy.html`, +22/-12. Normal fast-forward push `4bb226a..2d45a47` to `main`, completed 2026-12-24 12:18:55 UTC |
+| Live verification | `https://tugaykapucu.com/galaxplode/privacy.html` served the new page by 12:19:49 UTC. Checked at **2026-12-24 12:19:57 UTC**: **HTTP 200**, no redirects, `text/html; charset=utf-8`, **8,157 bytes**, SHA-256 **`5274d0327bd10f465e1267cee220870730abd6c73af74f6cef276330c26c3cc4`**, byte-identical to the committed file. Effective date **December 24, 2026**; Music wording and contact address present; no draft text or placeholders. The URL is unchanged |
+
 **Remaining Release E gates (each human-approved):**
-1. Release E artifact acceptance.
-2. Push of the version commit and this ledger commit.
-3. Publication of the privacy policy covering the independent Music and Sound preferences, before players receive this release.
-4. Data safety decision.
-5. Internal testing upload (consumes code 6), then rollout.
-6. Play protection and telemetry readbacks.
-7. In-place S23 update and physical validation.
-8. Updated store listing and screenshots.
-9. Closed testing promotion of the same verified artifact.
-10. Phase 19 profiling.
+1. Data safety decision.
+2. Internal testing upload (consumes code 6), then rollout.
+3. Play protection and telemetry readbacks.
+4. In-place S23 update and physical validation, including all outstanding physical-device checks. Physical 16 KB runtime compatibility remains untested.
+5. Updated store listing and screenshots.
+6. Closed testing promotion of the same verified artifact.
+7. Phase 19 profiling.
