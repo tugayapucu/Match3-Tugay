@@ -4,6 +4,8 @@ Source of truth for Play Console → Grow users → Store presence → Main stor
 
 Phase 18.5 update (2026-12-17): the level-count wording now describes the twenty-level code-5 candidate. The live Play Console listing still shows the code-4 text ("six"). Update it there only after code 5 is available to testers, under the store-listing accuracy check that gates Closed promotion.
 
+Phase 19 note (2026-12-24): Release E `0.2.0 (6)` is published to Closed testing, as confirmed by the owner. The repository does not record whether the live listing text was updated. The four screenshots listed below still show Release C `0.1.0 (4)` and no longer match the game.
+
 ## App name (30 max)
 
 ```text

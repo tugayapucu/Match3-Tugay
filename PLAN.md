@@ -1967,6 +1967,14 @@ personal visual and listening checklist items, and the 1,556-pass baseline.
 This closes the personal acceptances listed as open above. The physical S23
 checks are still pending, and the feature freeze stays active.
 
+**Update (2026-12-24):** Release E `0.2.0 (6)` was built from `44dbbf3`,
+accepted, and then published to Closed testing after Google Play review, as
+confirmed by the owner. Five testers are opted in, of the 12 required.
+Production access is not yet available. Still open: the physical S23 checks,
+the Play protection and telemetry readbacks, the final Data Safety
+confirmation, and the store text and screenshots. The feature freeze stays
+active. See the [release ledger](Docs/Release/RELEASE_LEDGER.md).
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.
