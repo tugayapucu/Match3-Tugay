@@ -1962,6 +1962,11 @@ The next release is Release E, proposed as `0.2.0 (6)`. It keeps
 `Match3.Progression.v2` and adds no progression reset. Its remaining gates are
 listed under 18.6 Step 6 in `Docs/Phases/PHASE18_EXECUTION.md`.
 
+**Update (2026-12-23):** the owner accepted Phase 18.6 in the Editor: all 13
+personal visual and listening checklist items, and the 1,556-pass baseline.
+This closes the personal acceptances listed as open above. The physical S23
+checks are still pending, and the feature freeze stays active.
+
 ## Goal
 
 Make the small game feel intentional enough to release without turning it into a much larger product.

@@ -4100,6 +4100,29 @@ post-release backlog. Both Step 5 P3 observations stay deferred.
 8. Closed Testing promotion of the same verified artifact.
 9. Phase 19 performance profiling.
 
+### 18.6 — Owner's personal acceptance (2026-12-23)
+
+The owner explicitly accepted Phase 18.6 on December 23, 2026, after
+completing all 13 items of the personal acceptance checklist in the Editor.
+Personal visual and listening acceptance is complete. It covers:
+- the move hint: timing, visibility and cancellation;
+- the Victory Celebration: special-item conversions, visual effects and Skip;
+- board refill clipping and progressive tile entry;
+- Cosmic Cruise at gain 0.35, and the music and SFX balance;
+- the independent Sound and Music controls, and the updated Settings;
+- the victory stinger and music continuity.
+
+The owner also explicitly accepted the 1,556-pass baseline (Step 6). This
+entry is the record of that acceptance.
+
+**Status.** It supersedes the pending personal acceptances in Steps 2–6 and
+closes the first two Step 6 gates. The physical S23 acceptance is still
+pending, along with the other Step 6 gates. The feature freeze stays active.
+
+**Push record.** The owner confirmed making both pushes to `origin/main` on
+2026-12-23 (UTC+3): 02:18:13 to `61988c4`, and 15:16:00 to `f68231b`. This
+resolves the unconfirmed operator noted under the feature freeze.
+
 ## 5. Parallel Phase 17 work (independent of Phase 18)
 
 - Recruit **12 or more** independent eligible testers each continuously opted in for **14 days** before production-access application; prefer 15–20 for buffer and real feedback. Current checkpoint from the handoff: **1 non-owner opt-in**. Count is a time-sensitive operational fact and must be rechecked, not assumed unchanged.
