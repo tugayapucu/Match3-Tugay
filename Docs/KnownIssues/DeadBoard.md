@@ -38,7 +38,7 @@ It runs only at settled-board checkpoints:
 
 ## Recovery
 
-- **Starting board:** `GeneratePlayable` tries seeds `seed+0` to `seed+9` and returns the first playable board. Attempt 0 is the old `Generate(seed)`, so seed 42 still starts on exactly the same board. If all ten are dead it throws; this can only happen at startup or Restart, never mid-move.
+- **Starting board.** `GeneratePlayable` tries seeds `seed+0` to `seed+9` and returns the first playable board. Attempt 0 is the old `Generate(seed)`, so seed 42 still starts on exactly the same board. If all ten are dead it throws during [session creation](../Architecture/ARCHITECTURE_OVERVIEW.md#ending-or-replacing-a-session), before replacing the previous board.
 - **During play:** `DeadBoardRecovery.RecoverIfDead` does nothing and draws nothing if the board is playable. Otherwise it generates up to ten candidates, each seeded by a draw from the session's refill `Random` (the same instance the resolution runner uses), and copies the first one with no match and a legal move into the board in place (`Board.CopyTilesFrom`). If all ten fail, it falls back to a private copy of the level's validated starting board. A fallback that is itself invalid throws, because only a programming error can cause that.
 - The same `Board` object is kept, so input, resolution and view all see the new tiles. `BoardView.Render` then redraws it.
 - Moves, score and goal are unchanged. The input lock is still held while recovery runs, so the player never sees an unlocked dead board.

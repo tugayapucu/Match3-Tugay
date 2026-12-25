@@ -1,6 +1,6 @@
 # Closed-test cohort (Phase 17 Step 15)
 
-Preparation for the Closed track **Closed testing - Alpha**. Nothing here invites anyone: the opt-in link works only after the Closed release is published in Step 16. No tester names, email addresses or other personal data go in this repository; the ledger records anonymous counts only.
+**26 December 2026.** Use the rules below to assess eligibility. The [release ledger](RELEASE_LEDGER.md) records Release E in Closed Testing and five opt-ins as of 24 December. The number meeting the project rules remains unverified. Keep identities and individual records outside the repository.
 
 ## Milestones (keep them separate)
 
@@ -21,12 +21,16 @@ A tester who leaves and rejoins does not keep their earlier days. "Fourteen days
 - Eligible tester: an **Android phone with Android 8.0 or newer** (minSdk 26; ARM64, which covers almost every current phone) and the **Google account they use for the Play Store**. The account's address does not have to be Gmail. iPhones cannot take part.
 - Tester-track rule (plan Policy Baseline): the Closed cohort is never used for Internal testing. Anyone in Internal who joins Closed leaves Internal first; their Closed continuity starts at the Closed opt-in.
 
-## Owner devices
+## Original Phase 17 plan and message templates
+
+The remaining sections document the device plan, recruitment and readiness decision for Release C. They do not establish current track membership or device results.
+
+### Owner devices
 
 - **S23:** its account **stays on Internal** for now; its enrollment and installed game are not changed.
 - **Second phone (approved 2026-11-22):** a compatible Android device with a separate Google account that has **never joined Internal**. It is the first clean Closed-delivery check: opt in, then install from the Closed track, without touching the S23. Check its model, Android version and compatibility before use. Evidence must include the account's Closed enrollment and Play showing the app on the Closed track; the installer and signing certificate alone do not identify the track. Not counted toward the 12.
 
-## Setup (human, in Step 16)
+### Setup (human, in Step 16)
 
 | Choice | Decision |
 | --- | --- |
@@ -34,7 +38,7 @@ A tester who leaves and rejoins does not keep their earlier days. "Fourteen days
 | Feedback channel | The **public contact email** already approved for the listing, entered as the track's feedback address (Play shows it on the opt-in page) |
 | Analytics | None added for testing |
 
-## Private tracker (outside the repository)
+### Private tracker (outside the repository)
 
 Kept by the owner only, for example in a private spreadsheet. One row per person:
 
@@ -50,7 +54,7 @@ Kept by the owner only, for example in a private spreadsheet. One row per person
 
 The ledger gets only counts: invited, opted in, still opted in on given dates.
 
-## Message 1 - asking now (Turkish)
+### Message 1 - asking now (Turkish)
 
 ```text
 Merhaba! Galaxplode adında küçük bir mobil bulmaca oyunu geliştiriyorum (taş eşleştirme / match-3). Oyunu Google Play'de yayınlayabilmem için en az 12 kişinin kapalı teste katılıp en az 14 gün boyunca testte kalması gerekiyor. Bana yardım eder misin?
@@ -66,7 +70,7 @@ Oyun ücretsiz; hesap açmanı istemiyor, reklam ve uygulama içi satın alma yo
 Uygunsan Play Store'da kullandığın Google hesabının e-posta adresini bana gönderir misin? Test başladığında sana katılma bağlantısını yollayacağım.
 ```
 
-## Message 2 - when the Closed release is live (Turkish, Step 16)
+### Message 2 - when the Closed release is live (Turkish, Step 16)
 
 Send only after the Closed release is approved and available. Fill in the two placeholders before sending.
 
@@ -90,6 +94,6 @@ Geri bildirimini [GERİ BİLDİRİM E-POSTASI] adresine gönderebilirsin. Şunla
 Ekran görüntüsü eklersen daha da iyi olur.
 ```
 
-## Readiness for Step 16
+### Readiness for Step 16
 
 The plan's Step 16 gate includes "the cohort is ready". **Exception approved 2026-11-22 (human; ChatGPT and Codex reviews):** Step 16 may be prepared and submitted while recruiting continues (about 8-10 people so far), reusing the verified code 4. Record "submitted while recruiting" only once submission has actually happened. Phase 17 stays open until the clock-start definition above is met; the 14-day requirement is not recorded as met until at least 12 qualifying testers have each been continuously opted in for 14 days.

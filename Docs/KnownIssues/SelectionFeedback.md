@@ -1,8 +1,6 @@
 # Selection feedback
 
-Status: Resolved in Phase 15. Verified in tests and with a real finger on a Galaxy
-S23 (Android 16). That is one device and one person's judgement, not every Android
-device, screen size or player.
+**Resolved in Phase 15. Updated 26 December 2026.** [Phase 18.3](../Phases/PHASE18_EXECUTION.md) added a 13% blue underlay as a child of `SelectionHighlight`. Both visuals use the same visibility switch. The S23 observations below cover the original brackets on one device. [Release E device checks](../Release/RELEASE_LEDGER.md) remain open.
 
 ## Original problem
 
@@ -11,7 +9,7 @@ original selection silently, so a new attempt could look unresponsive. On touch,
 taps felt ignored. The Phase 13 audit confirmed it on the S23: the screen was
 pixel-identical after a first tap and after an invalid tap.
 
-## The cue
+## The Phase 15 cue
 
 - **What it looks like:** four white corner brackets with a thin dark outline,
   drawn over the selected tile.
@@ -66,4 +64,4 @@ Swipes use the same swap path. A rejected swipe keeps the existing selection.
 
 Record: `Docs/Validation/PHASE15_SUMMARY.md`.
 
-Phase 18 may restyle the cue; it should not change these rules.
+Phase 18 retained these selection rules.

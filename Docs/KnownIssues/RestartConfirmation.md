@@ -12,7 +12,9 @@ human comfort review; an actual accidental-restart incident was not reported.
 The original deferral is recorded in
 `Docs/Validation/PHASE15_SUMMARY.md`.
 
-## Final behavior
+## Release E behaviour (26 December 2026)
+
+Restart still opens confirmation directly. [Phase 18.4](../Phases/PHASE18_EXECUTION.md) moved the Leave action into gameplay Settings. Back closes Settings when it is open. The separate [Restart test recurrence rule](WatchList.md) remains active.
 
 The fix is deliberately narrow: one confirmation view with two intents, and no
 generic dialog framework.
@@ -20,7 +22,7 @@ generic dialog framework.
 | Action | Behavior |
 | --- | --- |
 | Restart while settled and playing | Opens "Restart level?" with Cancel / Restart |
-| In-game Menu, or Android Back, while settled and playing | Opens "Leave level?" with Cancel / Leave |
+| Settings → Main Menu, or Android Back while settled and playing | Opens "Leave level?" with Cancel / Leave |
 | Either action during a move | Refused; nothing is queued |
 | Cancel, or Back while the prompt is open | Closes the prompt; the same session, HUD and selected tile remain |
 | Confirm Restart | Starts the same level once, from its deterministic start |
@@ -30,7 +32,8 @@ generic dialog framework.
 `GameFlowController` owns the prompt (`GameFlowMode.Confirmation`,
 `PendingConfirmation`). Board input stays gated through `BoardBootstrap` while
 the prompt is open, so the HUD and the board cannot act behind it. The dimmer
-covers the full screen; the card stays inside the safe area.
+covers the full screen. The 640-unit card extends 48 units past each side
+of a centred 544-unit synthetic safe area.
 
 ## Evidence
 

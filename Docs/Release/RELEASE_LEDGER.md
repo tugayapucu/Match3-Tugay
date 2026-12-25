@@ -4,18 +4,18 @@
 
 Release B **0.1.0 (3)** is available to owner-only Internal testers (rolled out 2026-11-19), replacing code 2. The S23 updated in place through Play with app data retained; Privacy link, offline behavior and gameplay verified (Step 12). Automatic protection detail page: telemetry control not shown (2026-11-19). Step 13 App content saved (10 of 11 setup tasks; store listing is Step 14) and Closed countries set; nothing sent for review. Release C **0.1.0 (4)** (Galaxplode icon and menu title) was delivered by Play to the owner's S23 on 2026-11-21 as an in-place update and passed the icon, title, progression, swap and Privacy checks (S23 result approved in review); Console shows `4 (0.1.0)` **Available to internal testers** (last updated Nov 21 5:27 PM, not reviewed, 13,293 devices). Code-4 readbacks complete (Supports 16 KB; Automatic protection unchanged, telemetry control not shown). Step 14 en-US listing and graphics saved (AI label declared); Google Play Games on PC opted out (2026-11-21); Step 16: Closed release `4 (0.1.0)` **submitted while recruiting and published** (Submission 1, 15 changes; submitted Nov 22 12:14 PM, published 12:22 PM); 1 tester invited and opted in; app name now Galaxplode; Phase 17 clock **not started** (needs 12). Phase 18.4.4 (2026-12-17): privacy policy revised for the persisted sound setting and **published live, effective 2026-12-17** (website `4bb226a`, verified 7,466 bytes); Data safety change not expected, provisional until the code-5 artifact checks (section at the end). Release D **0.1.1 (5)** (2026-12-19): code 5 confirmed unused by the human in Play Console; version commit `7a7ad9c` on the pushed, regression-tested baseline. The first signed AAB (`f9233dec...`) is **superseded and NOT FOR UPLOAD** because the Fredoka licence was not packaged; licence commit `6779779` fixed that, and **Revision 2** (`85319464...`) passed all local checks and was the sole upload candidate (dated sections below). **Play state before Release E was published (human Console readback, recorded 2026-12-24):** Release D **0.1.1 (5)** is active on **Internal testing** at full rollout, and Release C **0.1.0 (4)** is active on **Closed testing - Alpha**. Codes 1-5 are consumed. Release E **0.2.0 (6)** (2026-12-24) is **built, signed, locally verified and accepted by the human**; it had not been uploaded when this was written. The privacy policy covering its separate Music setting is **live, effective 2026-12-24** (sections at the end).
 
-## Approved identity and open Console checks
+## Approved identity and historical Console checks
 
 - Galaxplode / **Atik Gameworks** (public Play developer identity); package `com.tugaykapucu.match3`; English (United States); free, no ads initially.
-- From Step 12: Claude implements; ChatGPT reviews and advises; Codex is an optional reviewer for critical issues; the human owns secrets, irreversible operations and Play Console decisions. (Steps 3-11: Codex implemented, Claude reviewed.)
+- The owner controls signing credentials, irreversible operations and Play Console decisions.
 - Step 9 evidence reviewed; installer checks on, anti-tamper/telemetry controls not shown. Step 10 contact approved; see live policy; human chose **tugaykapucu.com** hosting. PC absent from Form factors at Step 8; found opted-in and opted out in Step 14; trader readback **Non-trader**.
 
 ## Upload certificate — human-verified Step 3
 
-- PKCS12, alias `upload`, RSA 4096, SHA256withRSA, certificate `CN=Atik Games`.
+- PKCS12, RSA 4096, SHA256withRSA, certificate `CN=Atik Games`.
 - Created November 13, 2026; **valid until March 31, 2054, 20:37:52 TRT**.
 - Public upload-certificate SHA-256: `50:85:36:9B:8C:ED:D8:6F:33:53:01:B6:2F:E5:28:E2:02:FD:C8:13:CD:C0:F9:C2:C3:F2:5E:E5:6A:8F:54:17`.
-- Human verified the primary outside the repository/synced folders, a USB backup with matching file hashes that opened successfully, and separate password-manager storage. This is the upload certificate, not the later Play app-signing certificate.
+- The owner verified the original signing material and opened a backup with matching file hashes. Credentials remain outside the repository. Play uses a separate app-signing certificate.
 
 ## Step 4 — reviewed 2026-11-14
 

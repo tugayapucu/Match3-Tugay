@@ -2,9 +2,11 @@
 
 Status: Reviewed in Phase 14 and kept as SHOULD, with accepted risk. No normal-play trigger for `LockedAfterException` was identified under the tested configuration. That does not prove the failure is impossible. No exception recovery was added (Phase 14 decision: Path B). Re-reviewed at the end of Phase 16 (2026-11-12): still accepted and unresolved. Relaunch still rebuilds a clean session, now from the saved progression. Navigation refuses while busy, and the progression save adds one more call inside the locked window (see "Phase 16 review" below).
 
+**26 December 2026.** BUG-001 remains open. The [celebration failure handling](../Architecture/ARCHITECTURE_OVERVIEW.md#ending-or-replacing-a-session) covers a separate run after a win. It cannot recover a failed ordinary move. The Phase 16 notes below describe the original flow and save format.
+
 ## Mechanism
 
-`BoardInputController.TryStartSwap` sets `isInputLocked` when a move attempt starts, before the Board changes. Since Phase 15, that happens on the release of the second tap, or when a swipe crosses its threshold. Before Phase 15, it happened in `HandlePointerDown`, on the second press. Only the end of `FinishSwap` clears it. An exception anywhere in between stops that sequence, and `isInputLocked` stays `true` for the rest of the session. That covers:
+`BoardInputController.TryStartSwap` locks before changing the board. Since Phase 15 this happens on the second tap's release or when a swipe crosses its threshold. A refused `TrySwapAdjacent` releases the lock immediately. Once the swap starts, `FinishSwap` normally releases it after the animations and callbacks. An exception that interrupts this sequence can leave the session locked.
 
 - the swap and its analysis;
 - the swap or rollback animation;
@@ -17,7 +19,7 @@ Status: Reviewed in Phase 14 and kept as SHOULD, with accepted risk. No normal-p
 - **Restart and Play Again:** stay disabled. Only `onBusyChanged(false)` at the end of `FinishSwap` re-enables them, and it never runs.
 - **Starting a session:** since Phase 16, `BoardBootstrap.StartLevel` throws while input is locked ("Wait for the current move to finish…"). Game flow never reaches it in that state, because its commands check `IsBusy` first. (Before Phase 16, the removed `RestartLevel` method refused in the same way.)
 - **A throw in `TrySwapAdjacent` or `SwapValidator.Analyze`:** this is after the lock but before `onBusyChanged(true)`, so Restart still looks enabled. Clicking it is refused.
-- **Game flow (since Phase 16):** every navigation command refuses while `BoardBootstrap.IsBusy`. In-game Menu, Android Back, confirmations and outcome actions therefore cannot leave a stuck session either.
+- **Game flow.** During an ordinary move, `BoardBootstrap.IsBusy` blocks Restart, Settings, Android Back and outcome navigation. Back during a celebration requests Skip, which cannot release an ordinary move lock.
 - **Recovery today:** relaunching the app. Since Phase 16 a relaunch opens the Main Menu, and Play/Continue creates a fresh session from the saved progression. That is not necessarily the interrupted level; for example, during a replay after full completion it is Level 1. The failed attempt itself is always lost.
 
 ## Phase 14 evidence

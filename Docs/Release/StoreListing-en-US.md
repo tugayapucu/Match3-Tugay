@@ -1,10 +1,8 @@
 # Galaxplode store listing — en-US (default)
 
-Source of truth for Play Console → Grow users → Store presence → Main store listing (Phase 17 Step 14). Copy each field exactly. Every claim was checked against shipped Release C `0.1.0 (4)`; change the text here first if the game changes.
+**26 December 2026.** This is the repository listing source. Check the live text and screenshots against Release E `0.2.0 (6)` before reusing any material (ENG-013). The [release ledger](RELEASE_LEDGER.md) records Closed Testing publication. What the live listing shows remains unverified.
 
-Phase 18.5 update (2026-12-17): the level-count wording now describes the twenty-level code-5 candidate. The live Play Console listing still shows the code-4 text ("six"). Update it there only after code 5 is available to testers, under the store-listing accuracy check that gates Closed promotion.
-
-Phase 19 note (2026-12-24): Release E `0.2.0 (6)` is published to Closed testing, as confirmed by the owner. The repository does not record whether the live listing text was updated. The four screenshots listed below still show Release C `0.1.0 (4)` and no longer match the game.
+The original Phase 17 listing described Release C `0.1.0 (4)`. Phase 18.5 updated the local level count to twenty on 17 December 2026. The four archived screenshots still show Release C.
 
 ## App name (30 max)
 
@@ -46,7 +44,7 @@ Galaxplode is an early version and is still in development.
 
 ## Claim evidence
 
-| Claim | Evidence in Release C |
+| Claim | Evidence by version |
 | --- | --- |
 | Twenty levels, each with a gem goal and move limit (code-5 candidate) | `Assets/Levels/InitialLevelCatalog.asset`: twenty entries, each with `goalTileType`, `goalTarget`, `startingMoveCount`; `LevelCatalogTests` pins the count and values |
 | Special gems and their shapes | `SpecialCreationRules`: 2×2 square → Propeller (Wisp); run of 5+ → LightBall (Spectrum Core); run of 4 → Rocket (Beam Crystal); crossing runs → TNT (Nova Gem) |

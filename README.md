@@ -191,6 +191,9 @@ AI coding agents wrote most of the implementation and contributed extensively to
 
 | To find | Read |
 |---|---|
+| Start here | [Documentation index](Docs/README.md) |
+| Session ownership, move resolution and random streams | [Architecture overview](Docs/Architecture/ARCHITECTURE_OVERVIEW.md) |
+| Engineering findings and planned work | [Assessment](Docs/Reviews/ENGINEERING_ASSESSMENT.md) and [backlog](Docs/BACKLOG.md) |
 | Open and resolved problems | [Docs/KnownIssues](Docs/KnownIssues) |
 | Builds, checks and release history | [Release ledger](Docs/Release/RELEASE_LEDGER.md) |
 | How the art was made | [Art provenance](Docs/Art/README.md) |

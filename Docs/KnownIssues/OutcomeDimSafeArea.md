@@ -1,6 +1,8 @@
 # Outcome dimmer stops at the safe area
 
-Status: Resolved in Phase 18 Step 1 (2026-11-22), verified in the Editor and by tests. Physical S23 confirmation is pending in the Phase 18 Step 5 device batch (Internal code 5); store screenshot 03 still shows the old strip until the Phase 21 listing refresh.
+**26 December 2026.** Phase 18 Step 1 fixed the dimmer on 2026-11-22. Editor checks and tests passed. Physical S23 confirmation and verification of the live listing remain open in the [release ledger](../Release/RELEASE_LEDGER.md). Screenshot 03 in the repository shows Release C. The separate 640-unit card overflow at a synthetic 544-unit safe width remains a [known layout limit](../Reviews/ENGINEERING_ASSESSMENT.md).
+
+## Original problem and fix history
 
 On Won or Lost, the dark overlay leaves undimmed strips outside the safe area. This is visible with simulated notch, bottom-gesture and asymmetric insets. The outcome card and Play Again remain centered, readable and reachable inside the safe area. Phase 12 Step 10 also confirmed the undimmed top cutout strip in Win/Loss screenshots on a physical Samsung Galaxy S23 (Android 16, 1080×2340). Other devices and inset shapes remain unverified physically.
 

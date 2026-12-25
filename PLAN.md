@@ -1,5 +1,9 @@
 # Agentic Match-3 Unity Project Plan
 
+> **Current position · 26 December 2026.** Release E `0.2.0 (6)` is in Closed Testing. The feature freeze remains active. Phase 19.0 published the [assessment](Docs/Reviews/ENGINEERING_ASSESSMENT.md) and [backlog](Docs/BACKLOG.md). Phase 19.1 covers documentation only (ENG-002 and ENG-007).
+>
+> Use the [documentation index](Docs/README.md) for current references and the [release ledger](Docs/Release/RELEASE_LEDGER.md) for open checks. This roadmap retains original phase briefs, example prompts and dated decisions. Earlier instructions and unchecked planning lists describe their original milestones. They do not establish today's release status or authorize work.
+
 > **Goal:** Build a polished, small mobile Match-3 game in Unity 6 that is understandable as an engineering/learning project and can be taken through a real Google Play release process.
 >
 > This repository is intentionally **AI-assisted / agentic**. The purpose is not to pretend every line was written manually. The purpose is to learn how to specify, supervise, review, test, understand, ship, and maintain an AI-built Unity project.
@@ -67,7 +71,7 @@ If I cannot answer these questions, the feature is **not considered complete**, 
 
 # 3. AI Roles and Token-Efficient Context Strategy
 
-Default roles:
+The following roles and workflow describe the original development setup. Current assignments depend on the approved task.
 
 ## Codex — Primary Implementer
 
@@ -92,7 +96,7 @@ Use Claude Code primarily for:
 - Explaining unfamiliar code
 - Challenging design decisions
 - Reviewing performance risks
-- Interview-style questioning
+- Questions about design trade-offs
 
 The roles may occasionally be swapped.
 
@@ -163,7 +167,7 @@ This keeps context smaller and reduces unnecessary token usage.
 
 # 4. Repository Instructions
 
-Create these files at the repository root:
+The repository root contains these documents:
 
 ```text
 AGENTS.md
@@ -609,7 +613,7 @@ Do not implement clearing or gravity yet.
 ### Claude Teaching Prompt
 
 ```text
-Explain MatchFinder to me as if I must defend it in a technical interview.
+Explain how MatchFinder works and why its design fits the board rules.
 
 Do not modify files.
 
@@ -1969,13 +1973,14 @@ checks are still pending, and the feature freeze stays active.
 
 **Update (2026-12-24):** Release E `0.2.0 (6)` was built from `44dbbf3`,
 accepted, and then published to Closed testing after Google Play review, as
-confirmed by the owner. Five testers are opted in, of the 12 required.
+confirmed by the owner. Five opt-ins were recorded. The number qualifying
+under the [cohort rules](Docs/Release/ClosedTestCohort.md) remains unverified.
 Production access is not yet available. Still open: the physical S23 checks,
 the Play protection and telemetry readbacks, the final Data Safety
 confirmation, and the store text and screenshots. The feature freeze stays
 active. See the [release ledger](Docs/Release/RELEASE_LEDGER.md).
 
-## Goal
+## Original Phase 18 brief
 
 Make the small game feel intentional enough to release without turning it into a much larger product.
 
@@ -2072,6 +2077,8 @@ UI changes reach closed testers through new testing-track uploads with a higher 
 ---
 
 # 25. Phase 19 — Performance & Stability Review
+
+**Update (2026-12-26).** The assessment and documentation checkpoints precede the device work. Sustained profiling remains open (PERF-001). The [assessment](Docs/Reviews/ENGINEERING_ASSESSMENT.md) proposes measurements and investigation thresholds. No optimization has been approved.
 
 ## Goal
 
@@ -2341,6 +2348,8 @@ Only then submit.
 
 # 29. Phase 23 — Portfolio README & Engineering Story
 
+**Update (2026-12-26).** The [README](README.md) and Editor gameplay media were published on 2026-12-24. The outline below records the original brief. Device footage remains separate (ENG-015).
+
 ## Goal
 
 Make the repository understandable to a reviewer who was not present during development.
@@ -2388,7 +2397,7 @@ Do not turn the README into a transcript of the entire project.
 
 ---
 
-# 30. Phase 24 — Final Learning Review & Interview Mode
+# 30. Phase 24 — Final Learning Review
 
 ## Goal
 
@@ -2398,13 +2407,9 @@ The repository is not complete merely because it shipped.
 
 I should be able to explain and modify the important systems without outsourcing every decision.
 
-## Interview mode
+## Engineering questions
 
-Use a senior-engineer interview format.
-
-Ask one question at a time and challenge weak answers.
-
-Focus on:
+Explain the responsibilities and trade-offs of the following systems.
 
 - OOP;
 - Core vs Presentation;
@@ -2498,10 +2503,10 @@ Do not add these unless a later explicit product decision changes the project:
 - push notifications;
 - complex shaders;
 - custom render pipeline;
-- procedural art pipeline;
+- a new procedural art pipeline beyond the existing asset generators;
 - heavy dependency-injection framework;
 - huge generic architecture framework;
-- dozens of levels merely to make the game look larger; the approved first-release target is a small 5–10 level set.
+- levels added solely to increase the count. Release E has twenty tuned levels.
 
 Prefer one small, coherent, finished experience over a wide unfinished feature set.
 
@@ -2509,7 +2514,7 @@ Prefer one small, coherent, finished experience over a wide unfinished feature s
 
 # 33. Release Definition of Done
 
-The project is release-ready when all approved MUST-FIX items are closed and the following are true:
+This is a checklist for evaluating release readiness. The boxes are a reusable template. Consult the [release ledger](Docs/Release/RELEASE_LEDGER.md) for the evidence and outstanding gates for each build.
 
 ## Gameplay
 
@@ -2595,9 +2600,7 @@ The project is release-ready when all approved MUST-FIX items are closed and the
 
 # 34. README Content for the Final Repository
 
-Use Phase 23 as the source of truth.
-
-Keep the README concise enough that a hiring reviewer can understand the project quickly.
+The [published README](README.md) is the project introduction. Phase 23 records its original goals.
 
 The repository should clearly communicate:
 
@@ -2611,30 +2614,9 @@ The repository should clearly communicate:
 
 ---
 
-# 35. Parallel Dream Games Preparation
+# 35. Engineering ownership
 
-This repository still serves a different purpose from a future mostly-human-implemented interview project.
-
-Treat this repository as:
-
-~~~text
-Agentic Match-3
-AI implementation: HIGH
-Human specification/review: HIGH
-Purpose:
-- learn Unity and Match-3 systems
-- learn agent supervision
-- learn testing/debugging
-- learn mobile engineering
-- learn release engineering
-- ship a real small product
-~~~
-
-Later, a separate Dream-style project may be used to demonstrate higher personal implementation ownership.
-
-Knowledge should flow from this project into the next one.
-
-Code should not simply be copied without understanding.
+The [development approach](README.md#development-approach) describes the division of responsibility. Changes should be explainable from the code, tests and recorded decisions.
 
 ---
 
@@ -2679,21 +2661,11 @@ This loop is more important than the exact architecture.
 
 ---
 
-# 38. Current Next Action
+# 38. Current work and remaining gates
 
-Phases 0-12 are complete.
+**26 December 2026.** The [Phase 13 audit](Docs/Phases/PHASE13_RELEASE_READINESS_AUDIT.md) is historical. Phase 19.1 documents the [architecture](Docs/Architecture/ARCHITECTURE_OVERVIEW.md) and current references. The [backlog](Docs/BACKLOG.md) records priorities and status. Further work requires separate approval.
 
-The next phase is:
-
-**Phase 13 — Release Readiness & Product Gap Audit**
-
-Do not start by fixing DeadBoard, UI polish, signing, or Play Console configuration.
-
-First create the Phase 13 audit, classify the remaining work, review it, and then approve the release sequence.
-
-The approved sequence after the audit is Phases 14–24 above. If the closed-test requirement applies, Phase 17 starts it early and later phases continue in parallel.
-
-Learning checkpoint: review the 20 Phase 12 learning questions while the material is fresh. This is not a development phase and does not block Phase 13; the full interview mode remains Phase 24.
+Release E still needs published-bundle verification, an in-place S23 update and device checks, Play protection and telemetry readbacks, final Data Safety confirmation and a live listing and screenshot check. Closed-test eligibility and sustained device profiling also remain open. Keep the [WatchList](Docs/KnownIssues/WatchList.md) recurrence rules in force.
 
 ---
 
