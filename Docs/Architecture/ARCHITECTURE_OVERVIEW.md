@@ -107,6 +107,6 @@ On a win or loss, Bootstrap disables board input and calls `GameFlowController.H
 
 The [23 December 2026 regression](../Phases/PHASE18_EXECUTION.md) at `ef12ca4` passed **1,556 tests** with zero failures. EditMode passed 950 cases, including 582 [Core rule tests](../../Assets/Tests/EditMode/) and 368 [Presentation tests](../../Assets/Tests/EditMode/Presentation/). [PlayMode](../../Assets/Tests/PlayMode/) passed 606 cases, including simulated touch, scene flow and celebration failures. Three explicit frame-timing checks were skipped.
 
-The desktop experiment reported 582 passing Core tests, matching Unity's Core test count. Individual case identities were not independently reconciled. Core-only CI remains proposed.
+The same 582 Core tests also pass [outside Unity](../../Tools/CoreTests/README.md), where they were matched by name to that run. Three pairs share a name in Unity's results and could only be matched as pairs. [Core CI](../../.github/workflows/core-ci.yml) is defined to run them automatically; the [backlog](../BACKLOG.md) records its status.
 
 The [release ledger](../Release/RELEASE_LEDGER.md) tracks outstanding device checks. Editor results cannot establish touch comfort, audio continuity or sustained phone performance. See the [engineering assessment](../Reviews/ENGINEERING_ASSESSMENT.md) for evidence and the [backlog](../BACKLOG.md) for current priorities and status.

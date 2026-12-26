@@ -39,6 +39,12 @@ ExportedObj/
 /Tools/BalanceSimulator/bin/
 /Tools/BalanceSimulator/obj/
 /Tools/BalanceSimulator/results/
+!/Tools/CoreTests/Core/Match3.Core.csproj
+!/Tools/CoreTests/Tests/Match3.Core.EditModeTests.csproj
+!/Tools/CoreTests/AlgorithmChecks/AlgorithmChecks.csproj
+/Tools/CoreTests/*/bin/
+/Tools/CoreTests/*/obj/
+/Tools/CoreTests/results/
 *.unityproj
 *.sln
 *.suo

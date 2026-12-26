@@ -4,7 +4,7 @@ Living list of possible work after Release E. The evidence and reasoning for eac
 
 **No further work is authorized by this list.** The Release E feature freeze still applies.
 
-Updated 2026-12-26. Phase 19.1 covered ENG-002 and ENG-007. Phase 19.2 covered ENG-003.
+Updated 2026-12-26. Phase 19.1 covered ENG-002 and ENG-007. Phase 19.2 covered ENG-003. Phase 19.3 covered ENG-018 and prepared ENG-005.
 
 ## How to use it
 
@@ -105,7 +105,7 @@ Not planned: ads, purchases, accounts, online services and live events.
 | ENG-002 | Architecture overview beyond the README | P3 | S | Done | none | Ownership, fixed rules and failure behaviour are described in the [overview](Architecture/ARCHITECTURE_OVERVIEW.md) |
 | ENG-003 | Add the balance simulator to the repository | P1 | M | Done | none | An isolated source snapshot reproduced the [recorded campaign and control](../Tools/BalanceSimulator/README.md) byte for byte |
 | ENG-004 | Verified backup of release files and evidence | P2 | S | Needs validation | none | A restore test matches the recorded hashes |
-| ENG-005 | Run the Core tests automatically | P2 | S | Proposed | none | A broken rule fails the check |
+| ENG-005 | Run the Core tests automatically | P2 | S | Partly done | none | A broken rule fails the check. Shown locally; the [workflow](../.github/workflows/core-ci.yml) still needs a passing and a failing run on GitHub |
 | ENG-006 | Tracked release build script | P3 | M | Deferred | none | Output matches a manual build; no secrets handled |
 | ENG-007 | Correct outdated documents and add an index | P2 | S | Done | none | Every status matches the code. The [index](README.md) separates current references from historical records |
 | ENG-008 | Review unused packages | P3 | S | Needs validation | none | Clean import and full regression pass |
@@ -118,7 +118,7 @@ Not planned: ads, purchases, accounts, online services and live events.
 | ENG-015 | Gameplay video from a phone | P2 | S | Partly done | BUG-002 | It is clear without narration |
 | ENG-016 | Reserved | - | - | Reserved | - | - |
 | ENG-017 | Confirm which code 6 file Play published | P1 | S | Needs validation | Owner's Play access | Play's bundle details match the ledger |
-| ENG-018 | Keep the algorithm checks reproducible | P2 | S | Proposed | none | The quoted numbers can be reproduced from the repository |
+| ENG-018 | Keep the algorithm checks reproducible | P2 | S | Done | none | The quoted numbers can be reproduced from the repository with the [algorithm checks](../Tools/CoreTests/README.md) |
 | ENG-019 | Record closed-test progress without personal data | P2 | S | Proposed | Active testers | Counts, dates and summarized feedback are recorded |
 | ENG-020 | Check that a fresh clone works | P3 | S | Needs validation | none | A fresh clone imports and passes the tests |
 

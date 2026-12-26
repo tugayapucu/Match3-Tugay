@@ -1,0 +1,100 @@
+name: Core CI
+
+# Runs the checks that do not need Unity. It does not run the Unity regression.
+# What each step proves and how to read a failure: Tools/CoreTests/README.md
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    # Windows is the only system these checks have been run on so far.
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Tools/CoreTests
+    env:
+      # The approved versions. How to change them: "Updating the SDK" in Tools/CoreTests/README.md
+      SDK_VERSION: 10.0.405
+      RUNTIME_VERSION: 10.0.16
+
+    # Actions are pinned to full commit IDs because a tag can be moved.
+    # Each run step holds one command, so its exit code always decides the step.
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          # The runner already has newer SDKs, and dotnet picks the newest it finds. A separate folder keeps this one alone.
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: ${{ env.SDK_VERSION }}
+          # Without this the action also installs the newest long-term runtime, which could be used instead of the approved one.
+          skip-lts-prepass: true
+
+      - name: Show the SDK and operating system
+        run: dotnet --info
+
+      - name: Check that the approved SDK and runtime are selected
+        run: ./check-environment.ps1 -InstallDir "${{ runner.temp }}/dotnet" -Sdk $env:SDK_VERSION -Runtime $env:RUNTIME_VERSION
+
+      - name: Restore the locked packages
+        run: dotnet restore Tests --locked-mode
+
+      - name: Build the Core tests
+        run: dotnet build Tests -c Release --no-restore
+
+      # The trace records which runtime each check loads. A later step reads it.
+      - name: Run the Core tests
+        env:
+          DOTNET_HOST_TRACE: 1
+          DOTNET_HOST_TRACEFILE: ${{ runner.temp }}/host-trace.log
+        run: dotnet test Tests -c Release --no-build --logger "trx;LogFileName=core-tests.trx" --results-directory results
+
+      - name: Check that all expected tests ran
+        run: ./check-results.ps1 results/core-tests.trx
+
+      - name: Build the algorithm checks
+        run: dotnet build AlgorithmChecks -c Release
+
+      - name: Run the algorithm checks
+        env:
+          DOTNET_HOST_TRACE: 1
+          DOTNET_HOST_TRACEFILE: ${{ runner.temp }}/host-trace.log
+        run: dotnet run --project AlgorithmChecks -c Release --no-build -- check
+
+      - name: Build the balance simulator
+        working-directory: Tools/BalanceSimulator
+        run: dotnet build -c Release
+
+      - name: Run the quick balance check
+        working-directory: Tools/BalanceSimulator
+        env:
+          DOTNET_HOST_TRACE: 1
+          DOTNET_HOST_TRACEFILE: ${{ runner.temp }}/host-trace.log
+        run: dotnet run -c Release --no-build -- quick
+
+      - name: Check which runtime the checks used
+        run: ./check-environment.ps1 -InstallDir "${{ runner.temp }}/dotnet" -Sdk $env:SDK_VERSION -Runtime $env:RUNTIME_VERSION -Trace "${{ runner.temp }}/host-trace.log"
+
+      - name: Keep the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-ci-results
+          path: |
+            Tools/CoreTests/results/core-tests.trx
+            Tools/BalanceSimulator/results/quick.tsv
+          retention-days: 14

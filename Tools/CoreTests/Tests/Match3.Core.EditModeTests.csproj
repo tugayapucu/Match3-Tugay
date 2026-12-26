@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RunSettingsFilePath>$(MSBuildProjectDirectory)/core.runsettings</RunSettingsFilePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Same files as Unity's Match3.Core.EditModeTests. Presentation is a separate assembly and needs Unity. -->
+    <Compile Include="../../../Assets/Tests/EditMode/**/*.cs"
+             Exclude="../../../Assets/Tests/EditMode/Presentation/**" LinkBase="EditMode" />
+    <ProjectReference Include="../Core/Match3.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Unity runs these tests on its own NUnit 3.5, so stay on the last 3.x release instead of NUnit 4 or later. -->
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+  </ItemGroup>
+</Project>

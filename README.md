@@ -131,7 +131,7 @@ The number matters less than what the tests catch:
 - Scene tests play the real scene with simulated touches sent through Unity's Input System.
 - Failure tests interrupt the celebration and check that the game recovers.
 
-Passing tests do not prove that the game is fun, fast or free of bugs. The tests run locally; there is no continuous integration yet.
+Passing tests do not prove that the game is fun, fast or free of bugs. The Unity tests run locally. The 582 Core tests also run [without Unity](Tools/CoreTests/README.md), and a small [GitHub Actions workflow](.github/workflows/core-ci.yml) is set up to run them with a few extra rule and balance checks.
 
 ## Getting started
 
