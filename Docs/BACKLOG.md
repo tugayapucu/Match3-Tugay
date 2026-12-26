@@ -4,7 +4,7 @@ Living list of possible work after Release E. The evidence and reasoning for eac
 
 **No further work is authorized by this list.** The Release E feature freeze still applies.
 
-Updated 2026-12-26. Phase 19.1 covered ENG-002 and ENG-007 only.
+Updated 2026-12-26. Phase 19.1 covered ENG-002 and ENG-007. Phase 19.2 covered ENG-003.
 
 ## How to use it
 
@@ -20,7 +20,7 @@ Updated 2026-12-26. Phase 19.1 covered ENG-002 and ENG-007 only.
 2. **Use closed testing while it runs:** FEAT-006 and ENG-019
 3. **Measure on the phone:** PERF-001, and record ENG-015 in a separate run
 4. **Tidy the documents once:** ENG-007 together with ENG-002
-5. **Save the simulator:** ENG-003. This can start at any time
+5. **Save the simulator:** ENG-003
 6. **Add automatic Core checks:** ENG-005 with ENG-018
 7. **Decide with that evidence:** BUG-001 and whether another release is worthwhile
 
@@ -103,7 +103,7 @@ Not planned: ads, purchases, accounts, online services and live events.
 |---|---|---|---|---|---|---|
 | ENG-001 | README with AI disclosure | - | - | Done | none | Published 2026-12-24 (`1fe3b84`) |
 | ENG-002 | Architecture overview beyond the README | P3 | S | Done | none | Ownership, fixed rules and failure behaviour are described in the [overview](Architecture/ARCHITECTURE_OVERVIEW.md) |
-| ENG-003 | Add the balance simulator to the repository | P1 | M | Proposed | none | A clean checkout reproduces the recorded results |
+| ENG-003 | Add the balance simulator to the repository | P1 | M | Done | none | An isolated source snapshot reproduced the [recorded campaign and control](../Tools/BalanceSimulator/README.md) byte for byte |
 | ENG-004 | Verified backup of release files and evidence | P2 | S | Needs validation | none | A restore test matches the recorded hashes |
 | ENG-005 | Run the Core tests automatically | P2 | S | Proposed | none | A broken rule fails the check |
 | ENG-006 | Tracked release build script | P3 | M | Deferred | none | Output matches a manual build; no secrets handled |

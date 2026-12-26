@@ -15,6 +15,7 @@ Start with the [project README](../README.md) for gameplay, screenshots and the 
 ## Testing and release engineering
 
 - **Regression.** [Phase 18.6, Step 6](Phases/PHASE18_EXECUTION.md) records the accepted Unity run. See [Game view requirements](KnownIssues/SceneTestsGameViewDependency.md) and [explicit timing checks](KnownIssues/FrameRatePolicy.md) before comparing results.
+- **Level balance.** The [balance simulator](../Tools/BalanceSimulator/README.md) reproduces the twenty-level experiment and its control using .NET 10 and the game's Core source.
 - **Device checks.** Step 6 points to the physical checks in Steps 2–5. The [validation archive](Validation/) includes observations on earlier builds. Those checks cannot establish Release E behaviour on a phone.
 - **Google Play.** [Closed testing](Release/ClosedTestCohort.md) defines eligibility. The [listing source](Release/StoreListing-en-US.md) and [privacy template](Release/PrivacyPolicy/index.html) are repository copies. Use the ledger for evidence of publication and outstanding verification.
 

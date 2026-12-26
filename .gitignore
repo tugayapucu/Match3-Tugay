@@ -35,6 +35,10 @@
 ExportedObj/
 .consulo/
 *.csproj
+!/Tools/BalanceSimulator/BalanceSimulator.csproj
+/Tools/BalanceSimulator/bin/
+/Tools/BalanceSimulator/obj/
+/Tools/BalanceSimulator/results/
 *.unityproj
 *.sln
 *.suo
