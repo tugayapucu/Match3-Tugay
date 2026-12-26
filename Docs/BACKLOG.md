@@ -4,7 +4,7 @@ Living list of possible work after Release E. The evidence and reasoning for eac
 
 **No further work is authorized by this list.** The Release E feature freeze still applies.
 
-Updated 2026-12-26. Phase 19.1 covered ENG-002 and ENG-007. Phase 19.2 covered ENG-003. Phase 19.3 covered ENG-018 and prepared ENG-005.
+Updated 2026-12-26. Phase 19.1 covered ENG-002 and ENG-007. Phase 19.2 covered ENG-003. Phase 19.3 covered ENG-005 and ENG-018.
 
 ## How to use it
 
@@ -105,7 +105,7 @@ Not planned: ads, purchases, accounts, online services and live events.
 | ENG-002 | Architecture overview beyond the README | P3 | S | Done | none | Ownership, fixed rules and failure behaviour are described in the [overview](Architecture/ARCHITECTURE_OVERVIEW.md) |
 | ENG-003 | Add the balance simulator to the repository | P1 | M | Done | none | An isolated source snapshot reproduced the [recorded campaign and control](../Tools/BalanceSimulator/README.md) byte for byte |
 | ENG-004 | Verified backup of release files and evidence | P2 | S | Needs validation | none | A restore test matches the recorded hashes |
-| ENG-005 | Run the Core tests automatically | P2 | S | Partly done | none | A broken rule fails the check. Shown locally; the [workflow](../.github/workflows/core-ci.yml) still needs a passing and a failing run on GitHub |
+| ENG-005 | Run the Core tests automatically | P2 | S | Done | none | A broken rule fails the check. On GitHub, [healthy `main`](https://github.com/tugayapucu/Match3-Tugay/actions/runs/51984382866) passed all 582 tests. With [one rule broken on purpose](https://github.com/tugayapucu/Match3-Tugay/actions/runs/51986621639), 521 passed and 61 failed. Neither run skipped a test, and both result files were verified. The broken branch was never merged and has been deleted |
 | ENG-006 | Tracked release build script | P3 | M | Deferred | none | Output matches a manual build; no secrets handled |
 | ENG-007 | Correct outdated documents and add an index | P2 | S | Done | none | Every status matches the code. The [index](README.md) separates current references from historical records |
 | ENG-008 | Review unused packages | P3 | S | Needs validation | none | Clean import and full regression pass |

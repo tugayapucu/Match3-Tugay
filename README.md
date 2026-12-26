@@ -1,5 +1,7 @@
 # Galaxplode
 
+[![Core CI](https://github.com/tugayapucu/Match3-Tugay/actions/workflows/core-ci.yml/badge.svg?branch=main)](https://github.com/tugayapucu/Match3-Tugay/actions/workflows/core-ci.yml)
+
 ![Galaxplode store artwork: the game title beside a Spectrum Core gem](Docs/Art/Store/FeatureGraphic-1024x500.png)
 
 Galaxplode is a space-themed match-3 puzzle game for Android, made with Unity 6 and C#. It has twenty levels, four special gems and offline play, with no accounts, ads or purchases.
@@ -131,7 +133,17 @@ The number matters less than what the tests catch:
 - Scene tests play the real scene with simulated touches sent through Unity's Input System.
 - Failure tests interrupt the celebration and check that the game recovers.
 
-Passing tests do not prove that the game is fun, fast or free of bugs. The Unity tests run locally. The 582 Core tests also run [without Unity](Tools/CoreTests/README.md), and a small [GitHub Actions workflow](.github/workflows/core-ci.yml) is set up to run them with a few extra rule and balance checks.
+Passing tests do not prove that the game is fun, fast or free of bugs.
+
+### Automatic Core checks
+
+The table above is a recorded Unity run made on a local machine. Separately, [Core CI](.github/workflows/core-ci.yml) runs on GitHub for every push to `main`, [without Unity](Tools/CoreTests/README.md):
+
+- the 582 Core test cases, which are also part of the EditMode suite;
+- match and legal-move checks against separately written code on 46,000 boards;
+- a repeatable balance check of 600 simulated level attempts.
+
+The badge at the top shows the latest result on `main`. To confirm that the check can fail, one match rule was broken on a temporary branch, and [that run failed](https://github.com/tugayapucu/Match3-Tugay/actions/runs/51986621639) as intended. Core CI does not run Unity or PlayMode tests, build the Android app or test on a phone. It has only been run on Windows.
 
 ## Getting started
 
